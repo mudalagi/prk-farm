@@ -5,6 +5,8 @@ import { isCurrentUserPlatformAdmin } from "@/lib/platform";
 import { redirect } from "next/navigation";
 import { cookies, headers } from "next/headers";
 import { Sidebar } from "@/components/ui/sidebar";
+import { getMyBalanceSummary } from "@/lib/balance-summary-server";
+import { BASIS_LABEL } from "@/lib/balance-summary";
 import { TabBar } from "@/components/ui/tab-bar";
 import { MobileTopBar } from "@/components/ui/mobile-top-bar";
 import { SessionSwitchBanner } from "@/components/ui/session-switch-banner";
@@ -43,12 +45,13 @@ export default async function ProtectedLayout({
     redirect("/auth/resume");
   }
 
-  const [tenantRes, memberCountRes, profileRes, membershipRes, summaryRes, myTenantCountRes, isPlatform] = await Promise.all([
+  const [tenantRes, memberCountRes, profileRes, membershipRes, summary, myTenantCountRes, isPlatform] = await Promise.all([
     supabase.from("tenants").select("name").eq("id", activeTenantId).single(),
     supabase.from("tenant_members").select("user_id", { count: "exact", head: true }).eq("tenant_id", activeTenantId),
     supabase.from("profiles").select("display_name").eq("id", user.id).single(),
     supabase.from("tenant_members").select("role").eq("tenant_id", activeTenantId).eq("user_id", user.id).maybeSingle(),
-    supabase.rpc("tenant_summary", { p_tenant_id: activeTenantId, p_user_id: user.id }),
+    // Same basis as Overview and the Balances page (lib/balance-summary).
+    getMyBalanceSummary(activeTenantId, user.id),
     supabase.from("tenant_members").select("tenant_id", { count: "exact", head: true }).eq("user_id", user.id),
     isCurrentUserPlatformAdmin(),
   ]);
@@ -64,7 +67,6 @@ export default async function ProtectedLayout({
   const role = membershipRes.data.role;
   const roleLabel = role === "admin" ? "Tenant Admin" : "Member";
   const isAdmin = role === "admin" || isPlatform;
-  const totals = summaryRes.data?.[0] ?? { total_you_owe: 0, total_owed_to_you: 0 };
   const hasMultipleTenants = (myTenantCountRes.count ?? 0) > 1;
 
   // Flash set by /auth/callback when an invite link swapped in a new session.
@@ -83,8 +85,9 @@ export default async function ProtectedLayout({
         userName={userName}
         userId={user.id}
         userRoleLabel={roleLabel}
-        totalYouOwe={Number(totals.total_you_owe) || 0}
-        totalOwedToYou={Number(totals.total_owed_to_you) || 0}
+        totalYouOwe={summary.youOwe}
+        totalOwedToYou={summary.owedToYou}
+        balanceBasisLabel={BASIS_LABEL[summary.basis]}
         isTenantAdmin={isAdmin}
         hasMultipleTenants={hasMultipleTenants}
       />

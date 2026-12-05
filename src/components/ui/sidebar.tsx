@@ -22,6 +22,8 @@ type Props = {
   userRoleLabel: string;
   totalYouOwe: number;
   totalOwedToYou: number;
+  /** Which balance basis the totals use (matches the Balances toggle). */
+  balanceBasisLabel?: string;
   isTenantAdmin: boolean;
   hasMultipleTenants: boolean;
 };
@@ -34,6 +36,7 @@ export function Sidebar({
   userRoleLabel,
   totalYouOwe,
   totalOwedToYou,
+  balanceBasisLabel = "Simplified",
   isTenantAdmin,
   hasMultipleTenants,
 }: Props) {
@@ -190,8 +193,18 @@ export function Sidebar({
           marginBottom: 10,
         }}
       >
-        <div className="eyebrow" style={{ marginBottom: 10 }}>
-          Your position
+        <div
+          className="eyebrow"
+          style={{ marginBottom: 10, display: "flex", justifyContent: "space-between", gap: 8 }}
+        >
+          <span>Your position</span>
+          <Link
+            href="/balances"
+            title={`${balanceBasisLabel} balances, as on the Balances page`}
+            style={{ color: "inherit", textDecoration: "none" }}
+          >
+            {balanceBasisLabel}
+          </Link>
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 8 }}>
           <span style={{ fontSize: 12, color: "var(--ink-3)" }}>Owed to you</span>

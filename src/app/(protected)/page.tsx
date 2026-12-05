@@ -11,7 +11,9 @@ import { ReportsCtaCard } from "@/components/ui/reports-cta-card";
 import { I } from "@/components/ui/icons";
 import { firstName } from "@/lib/format";
 import { spendByGroup, spendRows } from "@/lib/spend";
-import { displayRupees, toPaise } from "@/lib/money";
+import { displayRupees } from "@/lib/money";
+import { getMyBalanceSummary } from "@/lib/balance-summary-server";
+import { BASIS_LABEL } from "@/lib/balance-summary";
 import { byLatestActivity, latestActivityByGroup } from "@/lib/group-activity";
 import { hourInTimeZone, lastNDays } from "@/lib/timezone";
 import { getViewerTimeZone } from "@/lib/timezone-server";
@@ -57,8 +59,9 @@ export default async function DashboardPage() {
   const tz = await getViewerTimeZone();
   const last7 = lastNDays(tz, 7);
 
-  const [summaryRes, profileRes, tenantRes, groupsRes, pendingInvitesRes] = await Promise.all([
-    supabase.rpc("tenant_summary", { p_tenant_id: tenantId, p_user_id: user.id }),
+  const [summary, profileRes, tenantRes, groupsRes, pendingInvitesRes] = await Promise.all([
+    // Same basis as the sidebar and the Balances page (lib/balance-summary).
+    getMyBalanceSummary(tenantId, user.id),
     supabase.from("profiles").select("display_name").eq("id", user.id).single(),
     supabase.from("tenants").select("name").eq("id", tenantId).single(),
     supabase
@@ -76,12 +79,12 @@ export default async function DashboardPage() {
       .gt("expires_at", new Date().toISOString()),
   ]);
 
-  const totals = summaryRes.data?.[0] ?? { total_you_owe: 0, total_owed_to_you: 0 };
-  const totalYouOwe = Number(totals.total_you_owe) || 0;
-  const totalOwedToYou = Number(totals.total_owed_to_you) || 0;
+  const totalYouOwe = summary.youOwe;
+  const totalOwedToYou = summary.owedToYou;
+  const basisLabel = BASIS_LABEL[summary.basis];
   // Net as shown = shown owed − shown owe, so the three figures on screen add
   // up (₹20,810 − ₹5,125 = ₹15,685). Each is rounded from exact paise.
-  const net = displayRupees(toPaise(totalOwedToYou)) - displayRupees(toPaise(totalYouOwe));
+  const net = displayRupees(summary.owedPaise) - displayRupees(summary.owePaise);
   const profile = profileRes.data;
   const tenant = tenantRes.data;
   type GroupRow = {
@@ -378,6 +381,14 @@ export default async function DashboardPage() {
                   <MiniStat label="People owe you" amount={totalOwedToYou} tone="pos" />
                   <div style={{ width: 1, alignSelf: "stretch", background: "var(--rule)" }} />
                   <MiniStat label="You owe" amount={totalYouOwe} tone="neg" />
+                  <Link
+                    href="/balances"
+                    className="eyebrow"
+                    title={`${basisLabel} balances: the same figures as the Balances page's ${basisLabel.toUpperCase()} view`}
+                    style={{ color: "var(--ink-3)", textDecoration: "none", alignSelf: "flex-end", paddingBottom: 2 }}
+                  >
+                    {basisLabel}
+                  </Link>
                   {week.total > 0 && (
                     <>
                       <div style={{ width: 1, alignSelf: "stretch", background: "var(--rule)" }} />
