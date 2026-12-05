@@ -6,6 +6,8 @@ import { I } from "./icons";
 import { Avatar } from "./avatar";
 import { ThemeToggle } from "./theme-toggle";
 import { formatInr } from "@/lib/format";
+import { BalanceBasisToggle } from "@/components/balance-basis-toggle";
+import type { BalanceBasis } from "@/lib/balance-summary";
 import { isWorkflowPath } from "@/lib/workflow";
 import { useLogExpenseHref } from "@/components/use-active-group";
 
@@ -26,8 +28,8 @@ type Props = {
   userRoleLabel: string;
   totalYouOwe: number;
   totalOwedToYou: number;
-  /** Which balance basis the totals use (matches the Balances toggle). */
-  balanceBasisLabel?: string;
+  /** Which balance basis the totals use; the label toggles it. */
+  balanceBasis?: BalanceBasis;
   isTenantAdmin: boolean;
   hasMultipleTenants: boolean;
 };
@@ -40,7 +42,7 @@ export function Sidebar({
   userRoleLabel,
   totalYouOwe,
   totalOwedToYou,
-  balanceBasisLabel = "Simplified",
+  balanceBasis = "simplified",
   isTenantAdmin,
   hasMultipleTenants,
 }: Props) {
@@ -228,13 +230,7 @@ export function Sidebar({
           style={{ marginBottom: 10, display: "flex", justifyContent: "space-between", gap: 8 }}
         >
           <span>Your position</span>
-          <Link
-            href="/balances"
-            title={`${balanceBasisLabel} balances, as on the Balances page`}
-            style={{ color: "inherit", textDecoration: "none" }}
-          >
-            {balanceBasisLabel}
-          </Link>
+          <BalanceBasisToggle basis={balanceBasis} />
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 8 }}>
           <span style={{ fontSize: 12, color: "var(--ink-3)" }}>Owed to you</span>

@@ -15,7 +15,7 @@ import { spendByGroup, spendRows } from "@/lib/spend";
 import { displayRupees } from "@/lib/money";
 import { payerLabel } from "@/lib/payers";
 import { getMyBalanceSummary } from "@/lib/balance-summary-server";
-import { BASIS_LABEL } from "@/lib/balance-summary";
+import { BalanceBasisToggle } from "@/components/balance-basis-toggle";
 import { byLatestActivity, latestActivityByGroup } from "@/lib/group-activity";
 import { hourInTimeZone, lastNDays } from "@/lib/timezone";
 import { getViewerTimeZone } from "@/lib/timezone-server";
@@ -86,7 +86,6 @@ export default async function DashboardPage() {
 
   const totalYouOwe = summary.youOwe;
   const totalOwedToYou = summary.owedToYou;
-  const basisLabel = BASIS_LABEL[summary.basis];
   // Net as shown = shown owed − shown owe, so the three figures on screen add
   // up (₹20,810 − ₹5,125 = ₹15,685). Each is rounded from exact paise.
   const net = displayRupees(summary.owedPaise) - displayRupees(summary.owePaise);
@@ -400,14 +399,11 @@ export default async function DashboardPage() {
                   <MiniStat label="People owe you" amount={totalOwedToYou} tone="pos" />
                   <div style={{ width: 1, alignSelf: "stretch", background: "var(--rule)" }} />
                   <MiniStat label="You owe" amount={totalYouOwe} tone="neg" />
-                  <Link
-                    href="/balances"
+                  <BalanceBasisToggle
+                    basis={summary.basis}
                     className="eyebrow"
-                    title={`${basisLabel} balances: the same figures as the Balances page's ${basisLabel.toUpperCase()} view`}
-                    style={{ color: "var(--ink-3)", textDecoration: "none", alignSelf: "flex-end", paddingBottom: 2 }}
-                  >
-                    {basisLabel}
-                  </Link>
+                    style={{ color: "var(--ink-3)", alignSelf: "flex-end", paddingBottom: 2 }}
+                  />
                   {week.total > 0 && (
                     <>
                       <div style={{ width: 1, alignSelf: "stretch", background: "var(--rule)" }} />

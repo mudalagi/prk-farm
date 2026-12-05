@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { ViewTransition } from "react";
 import { SETTLED_BELOW_PAISE, simplifyTransfers } from "@/lib/simplify-transfers";
 import { displayRupees, fromPaise, toPaise } from "@/lib/money";
+import { getBalanceBasis } from "@/lib/balance-summary-server";
 import { BalancesView, type Settlement, type LedgerRow, type RibbonMember } from "./balances-view";
 
 type BalanceRow = { group_id: string; creditor_id: string; debtor_id: string; net_amount: number };
@@ -120,6 +121,7 @@ export default async function BalancesPage() {
           rawLedger={rawLedger}
           ribbonMembers={ribbonMembers}
           groupCount={groups.length}
+          initialMode={await getBalanceBasis()}
         />
       </div>
     </ViewTransition>

@@ -16,6 +16,13 @@ export const BASIS_LABEL: Record<BalanceBasis, string> = {
   actual: "Actual",
 };
 
+/** The viewer's chosen basis, shared by the sidebar, Overview and Balances. */
+export const BALANCE_BASIS_COOKIE = "balance_basis";
+
+export function parseBalanceBasis(v: string | null | undefined): BalanceBasis {
+  return v === "actual" ? "actual" : DEFAULT_BALANCE_BASIS;
+}
+
 export type GroupBalanceRow = BalanceRow & { group_id: string };
 
 export function myOwedAndOwe(

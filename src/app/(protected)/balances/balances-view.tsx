@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useSetBalanceBasis } from "@/components/balance-basis-toggle";
+import type { BalanceBasis } from "@/lib/balance-summary";
 import Link from "next/link";
 import { Avatar } from "@/components/ui/avatar";
 import { BalanceRibbon } from "@/components/ui/balance-ribbon";
@@ -33,12 +35,29 @@ type Props = {
   rawLedger: LedgerRow[];
   ribbonMembers: RibbonMember[];
   groupCount: number;
+  /** The viewer's saved basis (shared with the sidebar and Overview). */
+  initialMode?: BalanceBasis;
 };
 
-export function BalancesView({ tenantName, net, settlements, ledger, rawLedger, ribbonMembers, groupCount }: Props) {
+export function BalancesView({
+  tenantName,
+  net,
+  settlements,
+  ledger,
+  rawLedger,
+  ribbonMembers,
+  groupCount,
+  initialMode = "simplified",
+}: Props) {
   const [showNetwork, setShowNetwork] = useState(false);
   const [hoverId, setHoverId] = useState<string | null>(null);
-  const [ledgerMode, setLedgerMode] = useState<"simplified" | "actual">("simplified");
+  const [ledgerMode, setLedgerModeState] = useState<BalanceBasis>(initialMode);
+  const { set: saveBasis } = useSetBalanceBasis();
+  // Switching here also switches the sidebar / Overview totals.
+  const setLedgerMode = (m: BalanceBasis) => {
+    setLedgerModeState(m);
+    saveBasis(m);
+  };
   const activeLedger = ledgerMode === "simplified" ? ledger : rawLedger;
 
   return (
@@ -238,6 +257,7 @@ export function BalancesView({ tenantName, net, settlements, ledger, rawLedger, 
                 <button
                   key={m}
                   type="button"
+                  aria-pressed={ledgerMode === m}
                   onClick={(e) => { e.preventDefault(); setLedgerMode(m); }}
                   style={{
                     padding: "3px 10px",
@@ -250,7 +270,7 @@ export function BalancesView({ tenantName, net, settlements, ledger, rawLedger, 
                     cursor: "pointer",
                     fontWeight: ledgerMode === m ? 600 : 400,
                     background: ledgerMode === m ? "var(--accent)" : "transparent",
-                    color: ledgerMode === m ? "#000" : "var(--ink-3)",
+                    color: ledgerMode === m ? "var(--accent-ink)" : "var(--ink-3)",
                     transition: "background 0.15s, color 0.15s",
                   }}
                 >

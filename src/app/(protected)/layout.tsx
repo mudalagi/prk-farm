@@ -7,7 +7,6 @@ import { cookies, headers } from "next/headers";
 import { Sidebar } from "@/components/ui/sidebar";
 import { UnsavedChangesProvider } from "@/components/unsaved-changes";
 import { getMyBalanceSummary } from "@/lib/balance-summary-server";
-import { BASIS_LABEL } from "@/lib/balance-summary";
 import { TabBar } from "@/components/ui/tab-bar";
 import { MobileTopBar } from "@/components/ui/mobile-top-bar";
 import { SessionSwitchBanner } from "@/components/ui/session-switch-banner";
@@ -89,7 +88,7 @@ export default async function ProtectedLayout({
         userRoleLabel={roleLabel}
         totalYouOwe={summary.youOwe}
         totalOwedToYou={summary.owedToYou}
-        balanceBasisLabel={BASIS_LABEL[summary.basis]}
+        balanceBasis={summary.basis}
         isTenantAdmin={isAdmin}
         hasMultipleTenants={hasMultipleTenants}
       />
