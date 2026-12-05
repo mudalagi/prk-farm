@@ -473,3 +473,26 @@ input[type=range].bright::-webkit-slider-thumb:active { cursor: grabbing; transf
     background-color: color-mix(in oklch, var(--accent) 14%, transparent);
   }
 }
+
+/* Loading skeletons (loading.tsx files). Visible in both themes; the sweep
+   is decoration only and is off with reduced motion. (.shimmer is a button
+   hover sheen on a transparent background, so skeletons built from it were
+   invisible: a blank page while loading.) */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  border-radius: 8px;
+  background: color-mix(in oklch, var(--ink) 8%, transparent);
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, color-mix(in oklch, var(--bg) 55%, transparent) 50%, transparent 70%);
+  transform: translateX(-100%);
+  animation: skeleton-sweep 1.4s ease-in-out infinite;
+}
+@keyframes skeleton-sweep { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after { animation: none; display: none; }
+}
