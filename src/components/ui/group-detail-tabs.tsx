@@ -68,7 +68,18 @@ export function GroupDetailTabs({
       <div
         role="tablist"
         aria-label="Group sections"
-        style={{ display: "flex", gap: 2, borderBottom: "1px solid var(--rule)", marginBottom: 16 }}
+        // Scrolls sideways on narrow screens instead of cutting tabs off.
+        className="tab-row"
+        style={{
+          display: "flex",
+          gap: 2,
+          borderBottom: "1px solid var(--rule)",
+          marginBottom: 16,
+          overflowX: "auto",
+          overscrollBehaviorX: "contain",
+          scrollbarWidth: "none",
+          WebkitOverflowScrolling: "touch",
+        }}
       >
         {tabs.map((t) => (
           <button
@@ -88,6 +99,8 @@ export function GroupDetailTabs({
               borderColor: tab === t.id ? "var(--accent)" : "transparent",
               marginBottom: -1,
               transition: "all 0.15s",
+              flexShrink: 0,
+              whiteSpace: "nowrap",
             }}
           >
             {t.label}

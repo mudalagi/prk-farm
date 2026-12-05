@@ -106,4 +106,19 @@ describe("navigation on a workflow screen", () => {
     expect(screen.getByText("Log expense").closest("a")?.getAttribute("href")).toBe("/groups");
     again.unmount();
   });
+
+  it("mobile bottom nav has Log expense, following the same rules", () => {
+    pathname = "/balances";
+    document.cookie = "active_group_id=g7; path=/";
+    const a = render(<TabBar />);
+    expect(screen.getByRole("link", { name: "Log expense" }).getAttribute("href")).toBe("/groups/g7/expenses/new");
+    a.unmount();
+    pathname = "/groups/g7/settle";
+    const b = render(<TabBar />);
+    expect(screen.queryByRole("link", { name: "Log expense" })).toBeNull();
+    expect(screen.getByLabelText("Log expense").getAttribute("aria-disabled")).toBe("true");
+    b.unmount();
+    document.cookie = "active_group_id=; path=/; max-age=0";
+  });
 });
+

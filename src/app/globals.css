@@ -496,3 +496,6 @@ input[type=range].bright::-webkit-slider-thumb:active { cursor: grabbing; transf
 @media (prefers-reduced-motion: reduce) {
   .skeleton::after { animation: none; display: none; }
 }
+
+/* Group page tab row scrolls horizontally on small screens; hide the bar. */
+.tab-row::-webkit-scrollbar { display: none; }
