@@ -5,6 +5,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUser } from "@/lib/auth";
 import { canManageTenant } from "@/lib/platform";
 import { logAction } from "@/lib/audit";
+import { computeSplits, splitByPercentages } from "@/lib/splits";
+import { toPaise } from "@/lib/money";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -65,18 +67,11 @@ export async function addExpense(
   if (expenseError) return { error: expenseError.message };
 
   // Snapshot current ownership percentages into splits
-  const splits = members.map((m) => {
-    const pct =
-      splitMethod === "equal"
-        ? Math.round((100 / members.length) * 100) / 100
-        : Number(m.ownership_pct);
-    return {
-      expense_id: expense.id,
-      user_id: m.user_id,
-      share_pct: pct,
-      share_amount: Math.round(amount * pct) / 100,
-    };
-  });
+  // Exact paise: shares always sum to the amount (lib/splits).
+  const splits = computeSplits(amount, members, splitMethod === "equal" ? "equal" : "ownership").map((sp) => ({
+    expense_id: expense.id,
+    ...sp,
+  }));
 
   const { error: splitsError } = await supabase
     .from("expense_splits")
@@ -175,19 +170,21 @@ export async function editExpense(
     .eq("id", expenseId);
   if (updateError) return { error: updateError.message };
 
-  if (amount !== existing.amount) {
+  if (toPaise(amount) !== toPaise(existing.amount)) {
     const { data: splits } = await writer
       .from("expense_splits")
-      .select("id, share_pct")
-      .eq("expense_id", expenseId);
+      .select("id, user_id, share_pct")
+      .eq("expense_id", expenseId)
+      .order("id");
 
     if (splits) {
-      for (const split of splits) {
-        const newAmount = Math.round(amount * Number(split.share_pct)) / 100;
+      // Re-split by the stored percentages, in exact paise (lib/splits).
+      const resplit = splitByPercentages(toPaise(amount), splits);
+      for (let i = 0; i < splits.length; i++) {
         await writer
           .from("expense_splits")
-          .update({ share_amount: newAmount })
-          .eq("id", split.id);
+          .update({ share_amount: resplit[i].share_amount })
+          .eq("id", splits[i].id);
       }
     }
   }

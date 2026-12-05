@@ -1,29 +1,11 @@
 import { requireUserAndTenant } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { ViewTransition } from "react";
+import { SETTLED_BELOW_PAISE, simplifyTransfers } from "@/lib/simplify-transfers";
+import { displayRupees, fromPaise, toPaise } from "@/lib/money";
 import { BalancesView, type Settlement, type LedgerRow, type RibbonMember } from "./balances-view";
 
 type BalanceRow = { group_id: string; creditor_id: string; debtor_id: string; net_amount: number };
-
-// Simplify pairwise balances into a minimal transfer set (greedy creditor/debtor match).
-function simplifyNet(net: Map<string, number>): { from: string; to: string; amount: number }[] {
-  const creditors = Array.from(net.entries()).filter(([, v]) => v > 1).sort((a, b) => b[1] - a[1]);
-  const debtors = Array.from(net.entries()).filter(([, v]) => v < -1).sort((a, b) => a[1] - b[1]);
-  const out: { from: string; to: string; amount: number }[] = [];
-  let i = 0;
-  let j = 0;
-  while (i < debtors.length && j < creditors.length) {
-    const [dId, dVal] = debtors[i];
-    const [cId, cVal] = creditors[j];
-    const amt = Math.round(Math.min(-dVal, cVal));
-    if (amt > 1) out.push({ from: dId, to: cId, amount: amt });
-    debtors[i][1] = dVal + amt;
-    creditors[j][1] = cVal - amt;
-    if (Math.abs(debtors[i][1]) < 1) i++;
-    if (Math.abs(creditors[j][1]) < 1) j++;
-  }
-  return out;
-}
 
 export default async function BalancesPage() {
   const { user, tenantId } = await requireUserAndTenant();
@@ -69,39 +51,36 @@ export default async function BalancesPage() {
     byGroup.set(b.group_id, list);
   }
   for (const [gid, rows] of byGroup) {
-    const net = new Map<string, number>();
-    for (const r of rows) {
-      net.set(r.creditor_id, (net.get(r.creditor_id) ?? 0) + Number(r.net_amount));
-      net.set(r.debtor_id, (net.get(r.debtor_id) ?? 0) - Number(r.net_amount));
-    }
-    for (const t of simplifyNet(net)) {
+    for (const t of simplifyTransfers(rows)) {
       allTransfers.push({ ...t, groupId: gid, groupName: groupNameById.get(gid) ?? "Unknown" });
     }
   }
 
-  // Consolidate per counterparty for the "Settle up" section.
+  // Consolidate per counterparty for the "Settle up" section. Sums are in
+  // paise; amounts are rounded only when displayed.
   const byPerson = new Map<string, { id: string; in: number; out: number; groups: Set<string> }>();
   for (const t of allTransfers) {
     if (t.to === user.id) {
       const e = byPerson.get(t.from) ?? { id: t.from, in: 0, out: 0, groups: new Set() };
-      e.in += t.amount;
+      e.in += toPaise(t.amount);
       e.groups.add(t.groupName);
       byPerson.set(t.from, e);
     }
     if (t.from === user.id) {
       const e = byPerson.get(t.to) ?? { id: t.to, in: 0, out: 0, groups: new Set() };
-      e.out += t.amount;
+      e.out += toPaise(t.amount);
       e.groups.add(t.groupName);
       byPerson.set(t.to, e);
     }
   }
   const settlements: Settlement[] = Array.from(byPerson.values())
-    .map((e) => ({ id: e.id, name: name(e.id), net: e.in - e.out, groups: Array.from(e.groups) }))
+    .map((e) => ({ id: e.id, name: name(e.id), net: fromPaise(e.in - e.out), groups: Array.from(e.groups) }))
     .sort((a, b) => Math.abs(b.net) - Math.abs(a.net));
 
-  const totalOwedToYou = settlements.filter((s) => s.net > 0).reduce((a, s) => a + s.net, 0);
-  const totalYouOwe = settlements.filter((s) => s.net < 0).reduce((a, s) => a - s.net, 0);
-  const net = totalOwedToYou - totalYouOwe;
+  const owedPaise = settlements.filter((s) => s.net > 0).reduce((a, s) => a + toPaise(s.net), 0);
+  const owePaise = settlements.filter((s) => s.net < 0).reduce((a, s) => a - toPaise(s.net), 0);
+  // Net as shown = shown owed − shown owe, so the three figures on screen add up.
+  const net = displayRupees(owedPaise) - displayRupees(owePaise);
 
   const ledger: LedgerRow[] = allTransfers.map((t) => ({
     from: t.from,
@@ -114,13 +93,13 @@ export default async function BalancesPage() {
 
   // Raw pairwise: debtor pays creditor directly, without debt-minimization.
   const rawLedger: LedgerRow[] = balances
-    .filter((b) => Number(b.net_amount) > 1)
+    .filter((b) => toPaise(b.net_amount) >= SETTLED_BELOW_PAISE)
     .map((b) => ({
       from: b.debtor_id,
       fromName: name(b.debtor_id),
       to: b.creditor_id,
       toName: name(b.creditor_id),
-      amount: Math.round(Number(b.net_amount)),
+      amount: fromPaise(toPaise(b.net_amount)),
       groupName: groupNameById.get(b.group_id) ?? "Unknown",
     }));
 

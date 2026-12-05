@@ -11,6 +11,7 @@ import { ReportsCtaCard } from "@/components/ui/reports-cta-card";
 import { I } from "@/components/ui/icons";
 import { firstName } from "@/lib/format";
 import { spendByGroup, spendRows } from "@/lib/spend";
+import { displayRupees, toPaise } from "@/lib/money";
 import { byLatestActivity, latestActivityByGroup } from "@/lib/group-activity";
 import { hourInTimeZone, lastNDays } from "@/lib/timezone";
 import { getViewerTimeZone } from "@/lib/timezone-server";
@@ -78,7 +79,9 @@ export default async function DashboardPage() {
   const totals = summaryRes.data?.[0] ?? { total_you_owe: 0, total_owed_to_you: 0 };
   const totalYouOwe = Number(totals.total_you_owe) || 0;
   const totalOwedToYou = Number(totals.total_owed_to_you) || 0;
-  const net = totalOwedToYou - totalYouOwe;
+  // Net as shown = shown owed − shown owe, so the three figures on screen add
+  // up (₹20,810 − ₹5,125 = ₹15,685). Each is rounded from exact paise.
+  const net = displayRupees(toPaise(totalOwedToYou)) - displayRupees(toPaise(totalYouOwe));
   const profile = profileRes.data;
   const tenant = tenantRes.data;
   type GroupRow = {

@@ -9,7 +9,8 @@ import { GroupDetailTabs, type TabMember, type TabExpense, type TabTransfer } fr
 import { I } from "@/components/ui/icons";
 import { formatInr, formatInrSigned, formatUpdatedAt } from "@/lib/format";
 import { ImportExportButtons } from "@/components/import-export-buttons";
-import { simplifyTransfers } from "@/lib/simplify-transfers";
+import { SETTLED_BELOW_PAISE, netPositionsPaise, simplifyTransfers } from "@/lib/simplify-transfers";
+import { fromPaise, toPaise } from "@/lib/money";
 import { totalSpent } from "@/lib/spend";
 import { latestActivity } from "@/lib/group-activity";
 import { displayDescription, settlementNames } from "@/lib/settlement-label";
@@ -93,12 +94,9 @@ export default async function GroupDetailPage({ params }: { params: Promise<{ gr
   const rawExpenses = (expensesRes.data ?? []) as unknown as ExpenseRow[];
   const balances = (balancesRes.data ?? []) as BalanceRow[];
 
-  // Per-member in-group net balance for the Members tab.
-  const netById = new Map<string, number>();
-  for (const b of balances) {
-    netById.set(b.creditor_id, (netById.get(b.creditor_id) ?? 0) + Number(b.net_amount));
-    netById.set(b.debtor_id, (netById.get(b.debtor_id) ?? 0) - Number(b.net_amount));
-  }
+  // Per-member in-group net balance for the Members tab (paise; rounded
+  // only for display).
+  const netPaiseById = netPositionsPaise(balances);
 
   const members: TabMember[] = rawMembers
     .filter((m) => m.profiles)
@@ -107,7 +105,7 @@ export default async function GroupDetailPage({ params }: { params: Promise<{ gr
       name: m.profiles!.display_name,
       email: m.profiles!.email,
       ownership_pct: Number(m.ownership_pct),
-      net_in_group: Math.round(netById.get(m.profiles!.id) ?? 0),
+      net_in_group: fromPaise(netPaiseById.get(m.profiles!.id) ?? 0),
     }));
 
   // Settlement rows store member ids; show names instead (lib/settlement-label).
@@ -135,12 +133,12 @@ export default async function GroupDetailPage({ params }: { params: Promise<{ gr
   const transfers = simplifyTransfers(balances);
   // Raw pairwise: debtor pays creditor directly (no minimization).
   const rawTransfers: TabTransfer[] = balances
-    .filter((b) => Number(b.net_amount) > 1)
-    .map((b) => ({ from: b.debtor_id, to: b.creditor_id, amount: Math.round(Number(b.net_amount)) }));
+    .filter((b) => toPaise(b.net_amount) >= SETTLED_BELOW_PAISE)
+    .map((b) => ({ from: b.debtor_id, to: b.creditor_id, amount: fromPaise(toPaise(b.net_amount)) }));
 
   // Settlements are transfers, not spend (see lib/spend.ts).
   const total = totalSpent(expenses);
-  const myBal = netById.get(user.id) ?? 0;
+  const myBal = fromPaise(netPaiseById.get(user.id) ?? 0);
   // "Updated" = latest expense / settlement / edit, not just the group row.
   const updatedLabel = formatUpdatedAt(latestActivity(group.updated_at, rawExpenses), await getViewerTimeZone());
 

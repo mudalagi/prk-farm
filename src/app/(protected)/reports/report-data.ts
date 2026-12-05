@@ -9,6 +9,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { isSpend, spendByGroup, spendRows, totalSpent as sumSpent } from "@/lib/spend";
 import { fromPaise, toPaise } from "@/lib/money";
+import { simplifyNetPaise } from "@/lib/simplify-transfers";
 import { DEFAULT_TIME_ZONE, ymdInTimeZone } from "@/lib/timezone";
 
 export type ReportRange = {
@@ -103,37 +104,16 @@ function priorWindow(range: ReportRange): { start: string; end: string } {
 // biggest creditor until everyone's net is within ₹1 of zero. Produces
 // the minimum number of transfers needed to clear the period.
 export function buildSettlements(members: ReportMember[]): ReportSettlement[] {
-  const creditors = members
-    .filter((m) => m.net > 1)
-    .map((m) => ({ id: m.id, name: m.name, n: m.net }))
-    .sort((a, b) => b.n - a.n);
-  const debtors = members
-    .filter((m) => m.net < -1)
-    .map((m) => ({ id: m.id, name: m.name, n: -m.net }))
-    .sort((a, b) => b.n - a.n);
-
-  const out: ReportSettlement[] = [];
-  let i = 0;
-  let j = 0;
-  while (i < debtors.length && j < creditors.length) {
-    const d = debtors[i];
-    const c = creditors[j];
-    const amt = Math.min(d.n, c.n);
-    if (amt > 1) {
-      out.push({
-        fromId: d.id,
-        fromName: d.name,
-        toId: c.id,
-        toName: c.name,
-        amount: Math.round(amt),
-      });
-    }
-    d.n -= amt;
-    c.n -= amt;
-    if (d.n < 1) i++;
-    if (c.n < 1) j++;
-  }
-  return out;
+  // Exact paise (lib/simplify-transfers); amounts are rounded only for display.
+  const nameOf = new Map(members.map((m) => [m.id, m.name]));
+  const net = new Map(members.map((m) => [m.id, toPaise(m.net)]));
+  return simplifyNetPaise(net).map((t) => ({
+    fromId: t.from,
+    fromName: nameOf.get(t.from) ?? "Unknown",
+    toId: t.to,
+    toName: nameOf.get(t.to) ?? "Unknown",
+    amount: t.amount,
+  }));
 }
 
 export async function fetchReportData(
@@ -298,7 +278,7 @@ export async function fetchReportData(
     .sort((a, b) => b.total - a.total);
 
   const settlements = buildSettlements(members);
-  const totalToSettle = settlements.reduce((a, s) => a + s.amount, 0);
+  const totalToSettle = fromPaise(settlements.reduce((a, s) => a + toPaise(s.amount), 0));
   const myStat = members.find((m) => m.id === currentUserId) ?? null;
 
   // Tag breakdown: sum expense amounts per tag (excluding settlements).
