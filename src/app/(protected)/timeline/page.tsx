@@ -1,7 +1,7 @@
 import { requireUserAndTenant } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
-import { ViewTransition } from "react";
+import { Fragment, ViewTransition } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { formatCalendarDate, formatInr } from "@/lib/format";
 import { isSpend, totalSpent } from "@/lib/spend";
@@ -69,6 +69,14 @@ export default async function TimelinePage() {
   }
   const dates = Array.from(byDate.keys()).sort().reverse();
 
+  // Cards are visible by default. Only the first few get the entrance
+  // animation (short delays); a long staggered delay used to leave cards
+  // below the fold invisible for seconds. .rise is off with reduced motion.
+  const ANIMATED_CARDS = 8;
+  const cardOrder = new Map<string, number>();
+  let nth = 0;
+  for (const d of dates) for (const e of byDate.get(d)!) cardOrder.set(e.id, nth++);
+
   return (
     <ViewTransition
       enter={{ "nav-forward": "slide-from-right", "nav-back": "slide-from-left", default: "none" }}
@@ -129,8 +137,28 @@ export default async function TimelinePage() {
                 const day = Number(d.slice(8, 10));
                 const month = formatCalendarDate(d, { month: "short" });
                 const items = byDate.get(d)!;
+                // Dates show day + month only, so mark each year.
+                const year = d.slice(0, 4);
+                const newYear = di === 0 || dates[di - 1].slice(0, 4) !== year;
                 return (
-                  <div key={d} style={{ display: "flex", gap: 16, marginBottom: 20 }}>
+                  <Fragment key={d}>
+                  {newYear && (
+                    <h2
+                      className="serif"
+                      style={{
+                        position: "relative",
+                        margin: di === 0 ? "0 0 16px" : "28px 0 16px",
+                        paddingLeft: 92,
+                        fontSize: 22,
+                        letterSpacing: "-0.01em",
+                        color: "var(--ink)",
+                        background: "var(--bg)",
+                      }}
+                    >
+                      {year}
+                    </h2>
+                  )}
+                  <div style={{ display: "flex", gap: 16, marginBottom: 20 }}>
                     <div style={{ width: 58, flexShrink: 0, textAlign: "right", paddingTop: 10 }}>
                       <div className="serif" style={{ fontSize: 28, lineHeight: 1, color: "var(--ink)" }}>
                         {day}
@@ -160,7 +188,7 @@ export default async function TimelinePage() {
                       />
                     </div>
                     <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
-                      {items.map((e, i) => {
+                      {items.map((e) => {
                         const payerName = e.profiles?.display_name ?? "Unknown";
                         const payerCount = e.expense_payers?.length ?? 0;
                         const groupName = e.groups?.name ?? "";
@@ -168,9 +196,9 @@ export default async function TimelinePage() {
                           <Link
                             key={e.id}
                             href={expenseHref(e.group_id, e.id)}
-                            className="rise"
+                            className={(cardOrder.get(e.id) ?? 0) < ANIMATED_CARDS ? "rise" : undefined}
                             style={{
-                              animationDelay: `${(di * 3 + i) * 40}ms`,
+                              animationDelay: `${(cardOrder.get(e.id) ?? 0) * 40}ms`,
                               padding: 14,
                               borderRadius: 12,
                               background: "var(--card)",
@@ -217,6 +245,7 @@ export default async function TimelinePage() {
                       })}
                     </div>
                   </div>
+                  </Fragment>
                 );
               })}
             </div>
