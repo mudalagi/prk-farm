@@ -316,12 +316,21 @@ body::before {
 /* ================================================================
    Inputs
    ================================================================ */
-input:focus, textarea:focus, button:focus, select:focus { outline: none; }
+/* Focus is always visible for keyboard users. A 2px accent outline (≥ 3:1
+   against the page in both themes) on every focusable element; !important
+   so inline `outline: none` styles can't hide it. Mouse clicks on buttons
+   don't show it. Text fields use their own solid ring instead (below). */
+:where(input, textarea, select, button, a, summary, [tabindex]):focus:not(:focus-visible) { outline: none; }
+:focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px;
+}
+.input-warm:focus-visible { outline: none !important; }
 input, textarea, select { font-family: inherit; color: inherit; background: transparent; border: none; }
 
 .focus-ring { transition: box-shadow 0.2s, border-color 0.2s; }
 .focus-ring:focus-within {
-  box-shadow: 0 0 0 3px color-mix(in oklch, var(--accent) 15%, transparent);
+  box-shadow: 0 0 0 2px var(--accent);
   border-color: var(--accent) !important;
 }
 
@@ -337,7 +346,7 @@ input, textarea, select { font-family: inherit; color: inherit; background: tran
 }
 .input-warm:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in oklch, var(--accent) 15%, transparent);
+  box-shadow: 0 0 0 2px var(--accent);
 }
 .input-warm::placeholder { color: var(--ink-4); }
 

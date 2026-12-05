@@ -90,3 +90,20 @@ describe("label size", () => {
     expect(offenders).toEqual([]);
   });
 });
+
+describe("focus visibility", () => {
+  it("never removes the outline for keyboard focus", () => {
+    expect(css).not.toMatch(/button:focus\s*[,{][^}]*outline:\s*none/);
+    expect(css).toMatch(/:focus-visible\s*\{\s*outline:\s*2px solid var\(--accent\) !important/);
+  });
+
+  it("the focus ring colour has ≥ 3:1 contrast on the page in both themes", () => {
+    expect(contrast(token(":root", "accent"), token(":root", "bg"))).toBeGreaterThanOrEqual(3);
+    const dark = ':root[data-theme="dark"]';
+    expect(contrast(token(dark, "accent"), token(dark, "bg"))).toBeGreaterThanOrEqual(3);
+  });
+
+  it("text fields keep a solid ring instead", () => {
+    expect(block(".input-warm:focus")).toMatch(/box-shadow:\s*0 0 0 2px var\(--accent\)/);
+  });
+});
