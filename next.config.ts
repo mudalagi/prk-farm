@@ -9,6 +9,14 @@ const nextConfig: NextConfig = {
   // Lets the PWA browser test build into its own folder (playwright.pwa.config.ts)
   // without overwriting your normal .next build.
   distDir: process.env.NEXT_DIST_DIR || ".next",
+  // `next dev` only serves its scripts to localhost. To open the dev server
+  // from another address (e.g. http://192.168.x.x:3000 to test on a phone),
+  // list it in DEV_ALLOWED_ORIGINS (comma-separated). Without this, pages
+  // render but no client JS runs, so buttons do nothing. No effect in production.
+  allowedDevOrigins: (process.env.DEV_ALLOWED_ORIGINS ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean),
   experimental: {
     viewTransition: true,
   },
