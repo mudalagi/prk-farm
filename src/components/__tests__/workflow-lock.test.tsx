@@ -25,6 +25,10 @@ const sidebarProps = {
   totalOwedToYou: 0,
   isTenantAdmin: false,
   hasMultipleTenants: true,
+  groups: [
+    { id: "g1", name: "South Plot", memberCount: 2 },
+    { id: "g7", name: "Orchard", memberCount: 3 },
+  ],
 };
 
 const hrefs = (container: HTMLElement) =>
@@ -43,7 +47,10 @@ describe("navigation on a workflow screen", () => {
     expect(links).not.toContain("/groups");
     expect(links).not.toContain("/tenants");
     expect(screen.queryByText("Log expense")).toBeNull();
-    expect(screen.getByText("Groups").closest("[aria-disabled='true']")).not.toBeNull();
+    expect(screen.getByText("All groups").closest("[aria-disabled='true']")).not.toBeNull();
+    // The group panel stays (you can see where you are) but can't switch.
+    expect(screen.getByRole("region", { name: "Current group: South Plot" })).toBeTruthy();
+    expect(screen.getByText("Switch").closest("[aria-disabled='true']")).not.toBeNull();
     // Overview / Balances / Timeline / Reports stay available.
     for (const keep of ["/", "/balances", "/timeline", "/reports"]) expect(links).toContain(keep);
   });
@@ -62,7 +69,7 @@ describe("navigation on a workflow screen", () => {
   it("everything is back to normal off a workflow screen", () => {
     pathname = "/groups/g1";
     const { container } = render(<Sidebar {...sidebarProps} />);
-    expect(hrefs(container)).toEqual(expect.arrayContaining(["/groups", "/tenants"]));
+    expect(hrefs(container)).toEqual(expect.arrayContaining(["/groups", "/tenants", "/groups/g1/expenses/new", "/groups/g1/settle"]));
     expect(screen.getByText("Log expense")).toBeTruthy();
   });
 
@@ -100,10 +107,12 @@ describe("navigation on a workflow screen", () => {
     document.cookie = "active_group_id=g7; path=/";
     const { container, unmount } = render(<Sidebar {...sidebarProps} />);
     expect(hrefs(container)).toContain("/groups/g7/expenses/new");
+    expect(screen.getByRole("region", { name: "Current group: Orchard" })).toBeTruthy();
     unmount();
     document.cookie = "active_group_id=; path=/; max-age=0";
     const again = render(<Sidebar {...sidebarProps} />);
-    expect(screen.getByText("Log expense").closest("a")?.getAttribute("href")).toBe("/groups");
+    expect(screen.getByText("No group selected.")).toBeTruthy();
+    expect(screen.getByText("Choose a group").closest("a")?.getAttribute("href")).toBe("/groups");
     again.unmount();
   });
 
@@ -120,5 +129,10 @@ describe("navigation on a workflow screen", () => {
     b.unmount();
     document.cookie = "active_group_id=; path=/; max-age=0";
   });
-});
 
+  it("mobile top bar names the current group", () => {
+    pathname = "/groups/g1";
+    render(<MobileTopBar tenantName="PRK" groups={sidebarProps.groups} />);
+    expect(screen.getByRole("link", { name: "Current group: South Plot" }).getAttribute("href")).toBe("/groups/g1");
+  });
+});

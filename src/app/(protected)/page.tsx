@@ -10,7 +10,7 @@ import { ExpenseRow } from "@/components/ui/expense-row";
 import { ReportsCtaCard } from "@/components/ui/reports-cta-card";
 import { NotificationsButton } from "@/components/notifications-button";
 import { I } from "@/components/ui/icons";
-import { firstName } from "@/lib/format";
+import { firstName, formatInr } from "@/lib/format";
 import { spendByGroup, spendRows } from "@/lib/spend";
 import { displayRupees } from "@/lib/money";
 import { payerLabel } from "@/lib/payers";
@@ -181,7 +181,8 @@ export default async function DashboardPage() {
   const showDesktopLogExpense = groups.length > 0;
   // Log expense opens the active group's form, or the group picker (item 10).
   const activeGroupId = (await cookies()).get(ACTIVE_GROUP_COOKIE)?.value;
-  const logExpenseTarget = logExpenseHref(groups.some((g) => g.id === activeGroupId) ? activeGroupId : null);
+  const activeGroup = groups.find((g) => g.id === activeGroupId) ?? null;
+  const logExpenseTarget = logExpenseHref(activeGroup?.id ?? null);
 
   // Surface tenant invites the user hasn't accepted yet. Skip any for the
   // active tenant (they're already in it) — the pending-invite unique index
@@ -337,6 +338,23 @@ export default async function DashboardPage() {
               )}
             </div>
           </div>
+
+          {/* The group you're working in (lib/workflow.ts). */}
+          <ActiveGroupStrip
+            group={
+              activeGroup
+                ? {
+                    id: activeGroup.id,
+                    name: activeGroup.name,
+                    memberCount: activeGroup.group_members?.length ?? 0,
+                    spent: totalsByGroup.get(activeGroup.id)?.total ?? 0,
+                    entries: totalsByGroup.get(activeGroup.id)?.count ?? 0,
+                    myBalance: myBalanceByGroup.get(activeGroup.id) ?? 0,
+                  }
+                : null
+            }
+            hasGroups={groups.length > 0}
+          />
 
           {/* Hero */}
           <div
@@ -521,5 +539,86 @@ export default async function DashboardPage() {
         </div>
       </div>
     </ViewTransition>
+  );
+}
+
+// "Working in <group>" strip at the top of Overview, so it's always clear
+// which group Log expense / Settle up act on.
+function ActiveGroupStrip({
+  group,
+  hasGroups,
+}: {
+  group: { id: string; name: string; memberCount: number; spent: number; entries: number; myBalance: number } | null;
+  hasGroups: boolean;
+}) {
+  if (!hasGroups) return null;
+  if (!group) {
+    return (
+      <section
+        aria-label="Current group"
+        className="card"
+        style={{ padding: "12px 16px", marginBottom: 16, display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}
+      >
+        <span className="eyebrow">No group selected</span>
+        <span style={{ fontSize: 13, color: "var(--ink-3)", flex: "1 1 200px" }}>
+          Pick a group to log expenses and settle up.
+        </span>
+        <Link href="/groups" className="btn btn-accent" style={{ height: 34, fontSize: 12 }}>
+          Choose a group
+        </Link>
+      </section>
+    );
+  }
+  const bal = Math.round(group.myBalance);
+  return (
+    <section
+      aria-label={`Working in ${group.name}`}
+      className="card"
+      style={{
+        padding: "14px 18px",
+        marginBottom: 16,
+        display: "flex",
+        alignItems: "center",
+        gap: 16,
+        flexWrap: "wrap",
+        borderColor: "color-mix(in oklch, var(--accent) 35%, var(--rule))",
+        background: "color-mix(in oklch, var(--accent) 5%, var(--card))",
+      }}
+    >
+      <div style={{ flex: "1 1 220px", minWidth: 0 }}>
+        <div className="eyebrow" style={{ marginBottom: 4 }}>
+          Working in
+        </div>
+        <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
+          <Link
+            href={`/groups/${group.id}`}
+            className="serif"
+            style={{ fontSize: 24, color: "var(--ink)", textDecoration: "none", letterSpacing: "-0.01em" }}
+          >
+            {group.name}
+          </Link>
+          <span className="mono" style={{ fontSize: 11, color: "var(--ink-3)" }}>
+            {group.memberCount} members · {group.entries} entries · {formatInr(group.spent)}
+          </span>
+        </div>
+        <div style={{ fontSize: 12, marginTop: 4, color: bal > 0 ? "var(--pos)" : bal < 0 ? "var(--neg)" : "var(--ink-3)" }}>
+          {bal > 0 ? `You're owed ${formatInr(bal)} here` : bal < 0 ? `You owe ${formatInr(-bal)} here` : "You're settled up here"}
+        </div>
+      </div>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        <Link href={`/groups/${group.id}/expenses/new`} className="btn btn-accent" style={{ height: 34, fontSize: 12 }}>
+          <I.plus size={13} /> Log expense
+        </Link>
+        <Link href={`/groups/${group.id}/settle`} className="btn btn-ghost" style={{ height: 34, fontSize: 12 }}>
+          Settle up
+        </Link>
+        <Link href={`/groups/${group.id}`} className="btn btn-ghost" style={{ height: 34, fontSize: 12 }}>
+          Open group
+        </Link>
+        <Link href="/groups" className="mono" style={{ fontSize: 11, color: "var(--ink-3)", textTransform: "uppercase", letterSpacing: "0.08em", textDecoration: "none" }}>
+          Switch
+        </Link>
+      </div>
+    </section>
   );
 }

@@ -45,7 +45,7 @@ export default async function ProtectedLayout({
     redirect("/auth/resume");
   }
 
-  const [tenantRes, memberCountRes, profileRes, membershipRes, summary, myTenantCountRes, isPlatform] = await Promise.all([
+  const [tenantRes, memberCountRes, profileRes, membershipRes, summary, myTenantCountRes, isPlatform, groupsRes] = await Promise.all([
     supabase.from("tenants").select("name").eq("id", activeTenantId).single(),
     supabase.from("tenant_members").select("user_id", { count: "exact", head: true }).eq("tenant_id", activeTenantId),
     supabase.from("profiles").select("display_name").eq("id", user.id).single(),
@@ -54,7 +54,12 @@ export default async function ProtectedLayout({
     getMyBalanceSummary(activeTenantId, user.id),
     supabase.from("tenant_members").select("tenant_id", { count: "exact", head: true }).eq("user_id", user.id),
     isCurrentUserPlatformAdmin(),
+    // Names the current group in the sidebar / top bar.
+    supabase.from("groups").select("id, name, group_members(user_id)").eq("tenant_id", activeTenantId).order("name"),
   ]);
+  const groups = ((groupsRes.data ?? []) as { id: string; name: string; group_members: { user_id: string }[] | null }[]).map(
+    (g) => ({ id: g.id, name: g.name, memberCount: g.group_members?.length ?? 0 }),
+  );
 
   // Stale cookie (tenant deleted, env swap) — /auth/resume rewrites it.
   if (!tenantRes.data || !membershipRes.data) {
@@ -91,9 +96,10 @@ export default async function ProtectedLayout({
         balanceBasis={summary.basis}
         isTenantAdmin={isAdmin}
         hasMultipleTenants={hasMultipleTenants}
+        groups={groups}
       />
       <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
-        <MobileTopBar tenantName={tenantName} />
+        <MobileTopBar tenantName={tenantName} groups={groups} />
         {showSwitchBanner && user.email && (
           <SessionSwitchBanner previousEmail={previousEmail} currentEmail={user.email} />
         )}

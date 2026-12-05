@@ -46,9 +46,9 @@ export function BalanceBasisToggle({
         padding: 0,
         cursor: "pointer",
         color: "inherit",
-        font: "inherit",
-        letterSpacing: "inherit",
-        textTransform: "inherit",
+        // Without a class, look like the surrounding label; with one (e.g.
+        // "eyebrow"), let the class set the type.
+        ...(className ? null : { font: "inherit", letterSpacing: "inherit", textTransform: "inherit" as const }),
         display: "inline-flex",
         alignItems: "center",
         gap: 4,

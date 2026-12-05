@@ -5,9 +5,12 @@ import { usePathname } from "next/navigation";
 import { I } from "./icons";
 import { ThemeToggle } from "./theme-toggle";
 import { isWorkflowPath } from "@/lib/workflow";
+import { useCurrentGroup, type GroupSummary } from "@/components/use-active-group";
 
 type Props = {
   tenantName: string;
+  /** The tenant's groups (to name the current group). */
+  groups?: GroupSummary[];
 };
 
 const tenantStyle: React.CSSProperties = {
@@ -19,9 +22,11 @@ const tenantStyle: React.CSSProperties = {
   minWidth: 0,
 };
 
-export function MobileTopBar({ tenantName }: Props) {
+export function MobileTopBar({ tenantName, groups = [] }: Props) {
+  const pathname = usePathname() ?? "/";
   // Inside a group workflow the tenant switcher is disabled (lib/workflow.ts).
-  const locked = isWorkflowPath(usePathname() ?? "/");
+  const locked = isWorkflowPath(pathname);
+  const group = useCurrentGroup(groups, pathname);
 
   const inside = (
     <>
@@ -71,15 +76,38 @@ export function MobileTopBar({ tenantName }: Props) {
         zIndex: 20,
       }}
     >
-      {locked ? (
-        <span aria-disabled="true" title="Finish or cancel this form to switch tenant" style={tenantStyle}>
-          {inside}
-        </span>
-      ) : (
-        <Link href="/tenants" style={tenantStyle}>
-          {inside}
-        </Link>
-      )}
+      <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+        {locked ? (
+          <span aria-disabled="true" title="Finish or cancel this form to switch tenant" style={tenantStyle}>
+            {inside}
+          </span>
+        ) : (
+          <Link href="/tenants" style={tenantStyle}>
+            {inside}
+          </Link>
+        )}
+        {group && (
+          <>
+            <span aria-hidden style={{ color: "var(--ink-4)" }}>›</span>
+            <Link
+              href={`/groups/${group.id}`}
+              aria-label={`Current group: ${group.name}`}
+              style={{
+                fontSize: 14,
+                fontWeight: 500,
+                color: "var(--accent)",
+                textDecoration: "none",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+                minWidth: 0,
+              }}
+            >
+              {group.name}
+            </Link>
+          </>
+        )}
+      </div>
       <ThemeToggle compact />
     </header>
   );

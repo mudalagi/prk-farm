@@ -2,6 +2,7 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isPlatformHost } from "@/lib/platform-hosts";
 import { withAuthCookieDomain } from "@/lib/cookie-domain";
+import { ACTIVE_GROUP_COOKIE } from "@/lib/workflow";
 
 type CookieWrite = { name: string; value: string; options: CookieOptions };
 
@@ -111,6 +112,17 @@ export async function updateSession(request: NextRequest) {
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   for (const { name, value, options } of cookiesToSet) {
     response.cookies.set(name, value, options);
+  }
+  // Opening a group's page makes it the active group (lib/workflow.ts). Set
+  // here so it sticks even if the page is left before it finishes loading.
+  // Workflow screens don't set it: they compare against it (deep links).
+  const groupPage = /^\/groups\/([^/]+)\/?$/.exec(request.nextUrl.pathname);
+  if (user && groupPage && groupPage[1] !== "new" && groupPage[1] !== "activate") {
+    response.cookies.set(ACTIVE_GROUP_COOKIE, decodeURIComponent(groupPage[1]), {
+      path: "/",
+      sameSite: "lax",
+      maxAge: 60 * 60 * 24 * 30,
+    });
   }
   return response;
 }
