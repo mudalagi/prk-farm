@@ -94,4 +94,16 @@ describe("navigation on a workflow screen", () => {
     const options = Array.from(container.querySelectorAll("select option")).map((o) => o.textContent);
     expect(options.every((o) => o === "Pavan" || o === "Kiran")).toBe(true);
   });
+
+  it("sidebar Log expense opens the active group's form, or the picker", () => {
+    pathname = "/";
+    document.cookie = "active_group_id=g7; path=/";
+    const { container, unmount } = render(<Sidebar {...sidebarProps} />);
+    expect(hrefs(container)).toContain("/groups/g7/expenses/new");
+    unmount();
+    document.cookie = "active_group_id=; path=/; max-age=0";
+    const again = render(<Sidebar {...sidebarProps} />);
+    expect(screen.getByText("Log expense").closest("a")?.getAttribute("href")).toBe("/groups");
+    again.unmount();
+  });
 });

@@ -7,6 +7,7 @@ import { Avatar } from "./avatar";
 import { ThemeToggle } from "./theme-toggle";
 import { formatInr } from "@/lib/format";
 import { isWorkflowPath } from "@/lib/workflow";
+import { useLogExpenseHref } from "@/components/use-active-group";
 
 const LOCKED_HINT = "Finish or cancel this form to switch group";
 
@@ -46,6 +47,7 @@ export function Sidebar({
   const pathname = usePathname() ?? "/";
   // Inside a group workflow, switching group is disabled (lib/workflow.ts).
   const locked = isWorkflowPath(pathname);
+  const logExpenseHref = useLogExpenseHref();
 
   const items: NavItem[] = [
     { href: "/", label: "Overview", Icon: I.home, match: (p) => p === "/" },
@@ -187,7 +189,7 @@ export function Sidebar({
             inside a workflow (you're already in a group's form). */}
         <div style={{ height: 6 }} />
         {!locked && <Link
-          href="/groups"
+          href={logExpenseHref}
           className="log-expense-nav"
           style={{
             display: "flex",

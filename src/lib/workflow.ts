@@ -42,3 +42,11 @@ export function safeGroupNext(groupId: string, next: string | null | undefined):
 export function switchGroupUrl(groupId: string, next: string): string {
   return `/groups?switch=${encodeURIComponent(groupId)}&next=${encodeURIComponent(next)}`;
 }
+
+/**
+ * "Log expense" opens the form for the active group; with no active group
+ * it goes to the group picker. There's never a group picker inside the form.
+ */
+export function logExpenseHref(activeGroupId: string | null | undefined): string {
+  return activeGroupId ? `/groups/${encodeURIComponent(activeGroupId)}/expenses/new` : "/groups";
+}

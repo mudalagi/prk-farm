@@ -18,6 +18,8 @@ import { BASIS_LABEL } from "@/lib/balance-summary";
 import { byLatestActivity, latestActivityByGroup } from "@/lib/group-activity";
 import { hourInTimeZone, lastNDays } from "@/lib/timezone";
 import { getViewerTimeZone } from "@/lib/timezone-server";
+import { cookies } from "next/headers";
+import { ACTIVE_GROUP_COOKIE, logExpenseHref } from "@/lib/workflow";
 import { displayDescription, settlementNames } from "@/lib/settlement-label";
 
 // Per-day spend for the 7-day window (oldest → today) in the viewer's zone.
@@ -176,7 +178,9 @@ export default async function DashboardPage() {
   const first = firstName(profile?.display_name);
   const today = formatDateHeader(new Date(), tz);
   const showDesktopLogExpense = groups.length > 0;
-  const firstGroupId = groups[0]?.id;
+  // Log expense opens the active group's form, or the group picker (item 10).
+  const activeGroupId = (await cookies()).get(ACTIVE_GROUP_COOKIE)?.value;
+  const logExpenseTarget = logExpenseHref(groups.some((g) => g.id === activeGroupId) ? activeGroupId : null);
 
   // Surface tenant invites the user hasn't accepted yet. Skip any for the
   // active tenant (they're already in it) — the pending-invite unique index
@@ -311,9 +315,9 @@ export default async function DashboardPage() {
               >
                 <I.bell size={16} />
               </button>
-              {showDesktopLogExpense && firstGroupId && (
+              {showDesktopLogExpense && (
                 <Link
-                  href={`/groups/${firstGroupId}/expenses/new`}
+                  href={logExpenseTarget}
                   className="btn btn-accent shimmer"
                 >
                   <I.plus size={14} /> Log expense

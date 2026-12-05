@@ -22,7 +22,9 @@ export async function requireWorkflowGroup(groupId: string, path: string) {
     supabase.from("group_members").select("user_id").eq("group_id", groupId).eq("user_id", user.id).maybeSingle(),
     isCurrentUserPlatformAdmin(),
   ]);
-  if (!group) notFound();
+  // A stale active group (e.g. from another tenant) or an unknown id: back to
+  // the group picker rather than a dead end.
+  if (!group) redirect("/groups");
   if (!membership && !isPlatform) notFound();
 
   const active = (await cookies()).get(ACTIVE_GROUP_COOKIE)?.value;

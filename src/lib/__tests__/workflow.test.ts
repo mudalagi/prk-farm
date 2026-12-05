@@ -42,3 +42,12 @@ describe("safeGroupNext", () => {
     );
   });
 });
+
+describe("logExpenseHref", () => {
+  it("opens the active group's form, or the picker when there is none", async () => {
+    const { logExpenseHref } = await import("../workflow");
+    expect(logExpenseHref("g1")).toBe("/groups/g1/expenses/new");
+    expect(logExpenseHref(null)).toBe("/groups");
+    expect(logExpenseHref(undefined)).toBe("/groups");
+  });
+});
