@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { I } from "./icons";
+import { DownloadReportPdf } from "@/components/download-report-pdf";
 import { DEFAULT_TIME_ZONE, ymdInTimeZone } from "@/lib/timezone";
 
 // Dashboard card that surfaces the monthly statement and gives the user
-// a one-click download. "Download" navigates with ?print=1 so the report
-// page fires the browser print dialog as soon as it paints.
+// a one-click download. "Download PDF" prints last month's report from a
+// hidden frame (components/download-report-pdf), falling back to the report
+// page with ?print=1.
 
 // "Last month" relative to the viewer's calendar date in `tz`.
 function lastMonthLabel(tz: string): string {
@@ -86,14 +88,15 @@ export function ReportsCtaCard({ tz = DEFAULT_TIME_ZONE }: { tz?: string }) {
         >
           Preview
         </Link>
-        <Link
-          href="/reports?preset=last-month&print=1"
+        {/* Prints last month's report from here (same output as the Reports
+            page's "Save as PDF") instead of just navigating to /reports. */}
+        <DownloadReportPdf
+          reportHref="/reports?preset=last-month"
           className="btn btn-accent shimmer"
           style={{ height: 38 }}
-          prefetch
         >
           <I.arrowDown size={13} /> Download PDF
-        </Link>
+        </DownloadReportPdf>
       </div>
     </section>
   );
