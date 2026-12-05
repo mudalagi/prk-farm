@@ -47,7 +47,7 @@ export function SettleForm({ groupId, members, currentUserId, balanceMap }: Prop
   const toName = members.find((m) => m.id === toId)?.name ?? "";
 
   return (
-    <form action={formAction} className="mt-6 space-y-5">
+    <form action={formAction} className="mt-6 space-y-5" data-guard="settle">
       <input type="hidden" name="groupId" value={groupId} />
 
       <div>

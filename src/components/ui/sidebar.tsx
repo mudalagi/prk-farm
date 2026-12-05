@@ -6,6 +6,9 @@ import { I } from "./icons";
 import { Avatar } from "./avatar";
 import { ThemeToggle } from "./theme-toggle";
 import { formatInr } from "@/lib/format";
+import { isWorkflowPath } from "@/lib/workflow";
+
+const LOCKED_HINT = "Finish or cancel this form to switch group";
 
 type NavItem = {
   href: string;
@@ -41,6 +44,8 @@ export function Sidebar({
   hasMultipleTenants,
 }: Props) {
   const pathname = usePathname() ?? "/";
+  // Inside a group workflow, switching group is disabled (lib/workflow.ts).
+  const locked = isWorkflowPath(pathname);
 
   const items: NavItem[] = [
     { href: "/", label: "Overview", Icon: I.home, match: (p) => p === "/" },
@@ -118,7 +123,7 @@ export function Sidebar({
             {hasMultipleTenants && <I.chevron size={14} stroke="var(--ink-3)" />}
           </>
         );
-        return hasMultipleTenants ? (
+        return hasMultipleTenants && !locked ? (
           <Link href="/tenants" style={cardStyle}>
             {inside}
           </Link>
@@ -131,6 +136,28 @@ export function Sidebar({
       <nav style={{ display: "flex", flexDirection: "column", gap: 2 }}>
         {items.map((it) => {
           const active = it.match ? it.match(pathname) : pathname === it.href;
+          if (locked && it.href === "/groups") {
+            return (
+              <span
+                key={it.href}
+                aria-disabled="true"
+                title={LOCKED_HINT}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 10,
+                  padding: "9px 10px",
+                  borderRadius: 8,
+                  color: "var(--ink-4)",
+                  fontSize: 13,
+                  cursor: "not-allowed",
+                }}
+              >
+                <it.Icon size={16} stroke="currentColor" />
+                <span style={{ flex: 1 }}>{it.label}</span>
+              </span>
+            );
+          }
           return (
             <Link
               key={it.href}
@@ -156,9 +183,10 @@ export function Sidebar({
           );
         })}
 
-        {/* Log expense — inline accent action, not a destination */}
+        {/* Log expense — inline accent action, not a destination. Hidden
+            inside a workflow (you're already in a group's form). */}
         <div style={{ height: 6 }} />
-        <Link
+        {!locked && <Link
           href="/groups"
           className="log-expense-nav"
           style={{
@@ -177,7 +205,7 @@ export function Sidebar({
         >
           <I.plus size={16} />
           <span>Log expense</span>
-        </Link>
+        </Link>}
         <style>{`.log-expense-nav:hover { background: color-mix(in oklch, var(--accent) 18%, transparent) !important; }`}</style>
       </nav>
 

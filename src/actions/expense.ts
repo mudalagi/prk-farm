@@ -227,7 +227,7 @@ export async function editExpense(
     .single();
   if (!existing) return { error: "Expense not found" };
   // The form's group must be the expense's group (don't trust the client).
-  if (groupId && groupId !== existing.group_id) return { error: "Expense not found in this group" };
+  if (groupId !== existing.group_id) return { error: "Expense not found in this group" };
 
   const tenantId = (existing.groups as unknown as { tenant_id: string })?.tenant_id;
 
@@ -245,6 +245,9 @@ export async function editExpense(
     .select("user_id, ownership_pct")
     .eq("group_id", existing.group_id);
   if (!members || members.length === 0) return { error: "Group has no members" };
+  if (!isElevated && !members.some((m) => m.user_id === user.id)) {
+    return { error: "You are not a member of this group" };
+  }
 
   const parsed = parseExpenseForm(formData, members);
   if ("error" in parsed) return parsed;
@@ -312,12 +315,23 @@ export async function deleteExpense(expenseId: string, groupId: string) {
     .eq("id", expenseId)
     .single();
   if (!existing) return { error: "Expense not found" };
+  // The posted group must be the expense's group (don't trust the client).
+  if (groupId !== existing.group_id) return { error: "Expense not found in this group" };
 
   const tenantId = (existing.groups as unknown as { tenant_id: string })?.tenant_id;
 
   const isElevated = await canManageTenant(tenantId);
   if (existing.created_by !== user.id && !isElevated) {
     return { error: "You can only delete your own expenses." };
+  }
+  if (!isElevated) {
+    const { data: membership } = await supabase
+      .from("group_members")
+      .select("user_id")
+      .eq("group_id", groupId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (!membership) return { error: "You are not a member of this group" };
   }
   const writer = isElevated ? createAdminClient() : supabase;
 

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { I } from "./icons";
+import { isWorkflowPath } from "@/lib/workflow";
 
 type Tab = {
   href: string;
@@ -20,6 +21,8 @@ const tabs: Tab[] = [
 
 export function TabBar() {
   const pathname = usePathname() ?? "/";
+  // Inside a group workflow, switching group is disabled (lib/workflow.ts).
+  const locked = isWorkflowPath(pathname);
   return (
     <nav
       className="flex md:hidden"
@@ -40,6 +43,28 @@ export function TabBar() {
     >
       {tabs.map((t) => {
         const active = t.match(pathname);
+        if (locked && t.href === "/groups") {
+          return (
+            <span
+              key={t.href}
+              aria-disabled="true"
+              title="Finish or cancel this form to switch group"
+              style={{
+                flex: 1,
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: 3,
+                padding: "8px 0",
+                color: "var(--ink-4)",
+                opacity: 0.5,
+              }}
+            >
+              <t.Icon size={20} />
+              <span style={{ fontSize: 10, fontWeight: 500 }}>{t.label}</span>
+            </span>
+          );
+        }
         return (
           <Link
             key={t.href}

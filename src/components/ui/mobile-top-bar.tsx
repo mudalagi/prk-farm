@@ -1,12 +1,61 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { I } from "./icons";
 import { ThemeToggle } from "./theme-toggle";
+import { isWorkflowPath } from "@/lib/workflow";
 
 type Props = {
   tenantName: string;
 };
 
+const tenantStyle: React.CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 8,
+  textDecoration: "none",
+  color: "var(--ink)",
+  minWidth: 0,
+};
+
 export function MobileTopBar({ tenantName }: Props) {
+  // Inside a group workflow the tenant switcher is disabled (lib/workflow.ts).
+  const locked = isWorkflowPath(usePathname() ?? "/");
+
+  const inside = (
+    <>
+      <span
+        aria-hidden
+        style={{
+          width: 26,
+          height: 26,
+          borderRadius: 8,
+          background: "var(--accent)",
+          color: "var(--accent-ink)",
+          display: "inline-flex",
+          alignItems: "center",
+          justifyContent: "center",
+          flexShrink: 0,
+        }}
+      >
+        <I.leaf size={13} />
+      </span>
+      <span
+        style={{
+          fontSize: 14,
+          fontWeight: 500,
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          whiteSpace: "nowrap",
+        }}
+      >
+        {tenantName}
+      </span>
+      {!locked && <I.chevronD size={14} stroke="var(--ink-3)" />}
+    </>
+  );
+
   return (
     <header
       className="flex md:hidden"
@@ -22,46 +71,15 @@ export function MobileTopBar({ tenantName }: Props) {
         zIndex: 20,
       }}
     >
-      <Link
-        href="/tenants"
-        style={{
-          display: "inline-flex",
-          alignItems: "center",
-          gap: 8,
-          textDecoration: "none",
-          color: "var(--ink)",
-          minWidth: 0,
-        }}
-      >
-        <span
-          aria-hidden
-          style={{
-            width: 26,
-            height: 26,
-            borderRadius: 8,
-            background: "var(--accent)",
-            color: "var(--accent-ink)",
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            flexShrink: 0,
-          }}
-        >
-          <I.leaf size={13} />
+      {locked ? (
+        <span aria-disabled="true" title="Finish or cancel this form to switch tenant" style={tenantStyle}>
+          {inside}
         </span>
-        <span
-          style={{
-            fontSize: 14,
-            fontWeight: 500,
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
-          }}
-        >
-          {tenantName}
-        </span>
-        <I.chevronD size={14} stroke="var(--ink-3)" />
-      </Link>
+      ) : (
+        <Link href="/tenants" style={tenantStyle}>
+          {inside}
+        </Link>
+      )}
       <ThemeToggle compact />
     </header>
   );

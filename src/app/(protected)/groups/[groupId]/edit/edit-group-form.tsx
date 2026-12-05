@@ -14,7 +14,7 @@ export function EditGroupForm({ groupId, groupName }: Props) {
   return (
     <section className="card-surface p-5">
       <label htmlFor="name" className="eyebrow mb-3 block">Group name</label>
-      <form action={formAction} className="space-y-4">
+      <form action={formAction} className="space-y-4" data-guard="group-name">
         <input type="hidden" name="groupId" value={groupId} />
         <input
           type="text"

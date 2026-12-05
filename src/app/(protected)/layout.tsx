@@ -5,6 +5,7 @@ import { isCurrentUserPlatformAdmin } from "@/lib/platform";
 import { redirect } from "next/navigation";
 import { cookies, headers } from "next/headers";
 import { Sidebar } from "@/components/ui/sidebar";
+import { UnsavedChangesProvider } from "@/components/unsaved-changes";
 import { getMyBalanceSummary } from "@/lib/balance-summary-server";
 import { BASIS_LABEL } from "@/lib/balance-summary";
 import { TabBar } from "@/components/ui/tab-bar";
@@ -78,6 +79,7 @@ export default async function ProtectedLayout({
     previousEmail.toLowerCase() !== user.email.toLowerCase();
 
   return (
+    <UnsavedChangesProvider>
     <div style={{ display: "flex", minHeight: "100vh", background: "var(--bg)", color: "var(--ink)" }}>
       <Sidebar
         tenantName={tenantName}
@@ -102,6 +104,7 @@ export default async function ProtectedLayout({
       </div>
       <TabBar />
     </div>
+    </UnsavedChangesProvider>
   );
 }
 

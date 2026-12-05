@@ -1,11 +1,10 @@
-import { requireUserAndTenant } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { canManageTenant } from "@/lib/platform";
 import { notFound, redirect } from "next/navigation";
-import Link from "next/link";
 import { ViewTransition } from "react";
-import { I } from "@/components/ui/icons";
 import { EditGroupForm } from "./edit-group-form";
+import { WorkflowHeader } from "@/components/workflow-header";
+import { requireWorkflowGroup } from "@/lib/group-context-server";
 import { MembersSection } from "./members-section";
 import { TagsSection } from "./tags-section";
 import type { Tag } from "@/lib/types";
@@ -16,7 +15,7 @@ export default async function EditGroupPage({
   params: Promise<{ groupId: string }>;
 }) {
   const { groupId } = await params;
-  const { tenantId } = await requireUserAndTenant();
+  const { tenantId } = await requireWorkflowGroup(groupId, `/groups/${groupId}/edit`);
 
   const isAdmin = await canManageTenant(tenantId);
   if (!isAdmin) redirect(`/groups/${groupId}`);
@@ -68,20 +67,8 @@ export default async function EditGroupPage({
       default="none"
     >
       <main className="mx-auto w-full max-w-[1120px] px-5 py-8 sm:px-8 sm:py-10">
-        <Link
-          href={`/groups/${group.id}`}
-          className="mono inline-flex items-center gap-1.5 text-xs uppercase tracking-[0.08em] text-ink-muted no-underline"
-        >
-          <I.chevronL size={12} />
-          Back to group
-        </Link>
-
-        <div className="mt-5 mb-8">
-          <p className="eyebrow mb-2">Group settings</p>
-          <h1 className="serif m-0 text-[clamp(32px,5vw,48px)] leading-none tracking-[-0.025em] text-ink">
-            {group.name}
-          </h1>
-        </div>
+        <WorkflowHeader groupId={group.id} groupName={group.name} title="Group settings" preposition="for" />
+        <div className="mb-8" />
 
         {/* Two-column layout: members (wide) | name + tags (sidebar) */}
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">

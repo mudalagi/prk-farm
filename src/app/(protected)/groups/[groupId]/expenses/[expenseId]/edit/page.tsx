@@ -1,8 +1,9 @@
-import { requireUserAndTenant } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
 import { ViewTransition } from "react";
 import { EditExpenseForm } from "./edit-expense-form";
+import { WorkflowHeader } from "@/components/workflow-header";
+import { requireWorkflowGroup } from "@/lib/group-context-server";
 import type { Tag } from "@/lib/types";
 import type { ExpenseEditorInitial } from "@/components/expense-editor";
 import { payersOf } from "@/lib/payers";
@@ -15,7 +16,10 @@ export default async function EditExpensePage({
   params: Promise<{ groupId: string; expenseId: string }>;
 }) {
   const { groupId, expenseId } = await params;
-  const { user, tenantId } = await requireUserAndTenant();
+  const { user, tenantId, group } = await requireWorkflowGroup(
+    groupId,
+    `/groups/${groupId}/expenses/${expenseId}/edit`,
+  );
 
   const supabase = await createClient();
 
@@ -74,7 +78,7 @@ export default async function EditExpensePage({
       default="none"
     >
     <main className="mx-auto w-full max-w-[1120px] px-5 sm:px-8 py-8 sm:py-10">
-      <h1 className="font-display text-2xl font-bold text-ink">Edit Expense</h1>
+      <WorkflowHeader groupId={groupId} groupName={group.name} title="Edit Expense" preposition="in" />
       <EditExpenseForm
         initial={{ ...initial, tagIds: selectedTagIds }}
         groupId={groupId}

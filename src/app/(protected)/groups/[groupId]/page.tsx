@@ -14,6 +14,7 @@ import { fromPaise, toPaise } from "@/lib/money";
 import { totalSpent } from "@/lib/spend";
 import { latestActivity } from "@/lib/group-activity";
 import { payerLabel } from "@/lib/payers";
+import { ActiveGroupMarker } from "@/components/active-group-marker";
 import { displayDescription, settlementNames } from "@/lib/settlement-label";
 import { getViewerTimeZone } from "@/lib/timezone-server";
 
@@ -151,6 +152,8 @@ export default async function GroupDetailPage({ params }: { params: Promise<{ gr
       default="none"
     >
       <div style={{ viewTransitionName: "screen" }}>
+        {/* Opening a group's page makes it the active group (lib/workflow.ts). */}
+        <ActiveGroupMarker groupId={groupId} />
         <div
           className="mx-auto"
           style={{ maxWidth: 1120, padding: "clamp(18px, 3vw, 28px) clamp(18px, 4vw, 44px) 56px" }}

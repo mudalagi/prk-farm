@@ -28,7 +28,7 @@ export function MembersForm({ groupId, initialMembers }: Props) {
   const isValid = members.length > 0 && Math.abs(total - 100) < 0.01;
 
   return (
-    <form action={formAction} className="mt-6 space-y-6">
+    <form action={formAction} className="mt-6 space-y-6" data-guard="members">
       <input type="hidden" name="groupId" value={groupId} />
 
       <MemberSearch members={members} onChange={setMembers} />

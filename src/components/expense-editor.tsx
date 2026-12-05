@@ -7,6 +7,7 @@
 import { useActionState, useId, useMemo, useRef, useState } from "react";
 import { addExpense, editExpense, type ExpenseActionResult } from "@/actions/expense";
 import { TagPicker } from "@/components/tag-picker";
+import { useUnsavedChanges } from "@/components/unsaved-changes";
 import { formatCalendarDate, formatInr } from "@/lib/format";
 import { toPaise } from "@/lib/money";
 import { SPLIT_METHODS, type SplitMethod } from "@/lib/splits";
@@ -75,7 +76,13 @@ export function ExpenseEditor({
     Object.fromEntries((initial?.customSplits ?? []).map((c) => [c.userId, amountStr(c.amount)])),
   );
 
-  const markDirty = () => onDirtyChange?.(true);
+  const unsaved = useUnsavedChanges();
+  // Typing is picked up by data-guard; clicks (payers, split method) aren't
+  // input events, so they mark the form dirty explicitly.
+  const markDirty = () => {
+    unsaved.markDirty("expense");
+    onDirtyChange?.(true);
+  };
 
   const totalPaise = toPaise(amount);
   const multiPayer = payers.length > 1;
@@ -147,8 +154,7 @@ export function ExpenseEditor({
         ref={formRef}
         action={formAction}
         className="space-y-5"
-        onInput={markDirty}
-        onSubmit={() => onDirtyChange?.(false)}
+        data-guard="expense"
       >
         <input type="hidden" name="groupId" value={groupId} />
         {initial && <input type="hidden" name="expenseId" value={initial.expenseId} />}

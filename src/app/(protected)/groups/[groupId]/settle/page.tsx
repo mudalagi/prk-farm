@@ -1,9 +1,8 @@
-import { requireUserAndTenant } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
-import Link from "next/link";
-import { I } from "@/components/ui/icons";
 import { SettleForm } from "./settle-form";
+import { WorkflowHeader } from "@/components/workflow-header";
+import { requireWorkflowGroup } from "@/lib/group-context-server";
 import { simplifyTransfers, type BalanceRow } from "@/lib/simplify-transfers";
 
 export default async function SettlePage({
@@ -12,7 +11,7 @@ export default async function SettlePage({
   params: Promise<{ groupId: string }>;
 }) {
   const { groupId } = await params;
-  const { user, tenantId } = await requireUserAndTenant();
+  const { user, tenantId } = await requireWorkflowGroup(groupId, `/groups/${groupId}/settle`);
 
   const supabase = await createClient();
 
@@ -55,30 +54,13 @@ export default async function SettlePage({
 
   return (
     <main className="mx-auto w-full max-w-[480px] px-5 sm:px-8 py-8 sm:py-10">
-      <Link
-        href={`/groups/${groupId}`}
-        className="mono"
-        style={{
-          color: "var(--ink-3)",
-          fontSize: 12,
-          textDecoration: "none",
-          letterSpacing: "0.08em",
-          textTransform: "uppercase",
-          display: "inline-flex",
-          alignItems: "center",
-          gap: 6,
-          marginBottom: 16,
-        }}
-      >
-        <I.chevronL size={12} />
-        Back
-      </Link>
-
-      <h1 className="font-display text-2xl font-bold text-ink">Record Settlement</h1>
-      <p className="mt-1 text-sm text-ink-muted">
-        {group.name} · Record a direct payment between members. This adjusts
-        balances without adding to total farm expenses.
-      </p>
+      <WorkflowHeader
+        groupId={groupId}
+        groupName={group.name}
+        title="Record Settlement"
+        preposition="in"
+        description="Record a direct payment between members. This adjusts balances without adding to total farm expenses."
+      />
 
       <SettleForm
         groupId={groupId}

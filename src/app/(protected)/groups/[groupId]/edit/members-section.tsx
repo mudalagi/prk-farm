@@ -134,7 +134,7 @@ export function MembersSection({ groupId, initialMembers }: Props) {
   }
 
   return (
-    <section className="card-surface p-5 sm:p-6">
+    <section className="card-surface p-5 sm:p-6" data-guard="ownership">
       <div className="flex items-center justify-between mb-4">
         <p className="eyebrow">Members & Ownership</p>
         {members.length > 1 && (
@@ -153,6 +153,7 @@ export function MembersSection({ groupId, initialMembers }: Props) {
         <input
           type="text"
           value={query}
+          data-guard-ignore
           onChange={(e) => handleQueryChange(e.target.value)}
           placeholder="Add member by email…"
           className="input-warm w-full"

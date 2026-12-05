@@ -86,6 +86,7 @@ export function MemberSearch({ members, onChange }: Props) {
         <input
           type="text"
           value={query}
+          data-guard-ignore
           onChange={(e) => handleQueryChange(e.target.value)}
           placeholder="Search by email..."
           className="w-full input-warm"
