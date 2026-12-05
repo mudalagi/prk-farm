@@ -20,6 +20,7 @@ import { hourInTimeZone, lastNDays } from "@/lib/timezone";
 import { getViewerTimeZone } from "@/lib/timezone-server";
 import { cookies } from "next/headers";
 import { ACTIVE_GROUP_COOKIE, logExpenseHref } from "@/lib/workflow";
+import { expenseHref } from "@/lib/expense-links";
 import { displayDescription, settlementNames } from "@/lib/settlement-label";
 
 // Per-day spend for the 7-day window (oldest → today) in the viewer's zone.
@@ -497,7 +498,7 @@ export default async function DashboardPage() {
               {recentExpenses.map((e, i) => (
                 <ExpenseRow
                   key={e.id}
-                  href={`/groups/${e.group_id}`}
+                  href={expenseHref(e.group_id, e.id)}
                   description={displayDescription(e, (id) => names.get(id))}
                   amount={Number(e.amount)}
                   date={e.date}

@@ -457,3 +457,19 @@ input[type=range].bright::-webkit-slider-thumb:active { cursor: grabbing; transf
   .rise, .slide-r, .pop, .stagger, .shimmer { animation: none !important; }
   .btn, .card, .card-interactive, .card-hover { transition: none !important; }
 }
+
+/* Deep-linked expense row (lib/expense-links): clear the sticky header when
+   scrolled to, and flash briefly. Reduced motion gets a static highlight. */
+.expense-row { scroll-margin-top: 96px; }
+@keyframes row-flash {
+  0%, 30% { box-shadow: inset 3px 0 0 var(--accent); background-color: color-mix(in oklch, var(--accent) 14%, transparent); }
+  100% { box-shadow: inset 3px 0 0 transparent; }
+}
+.row-flash { animation: row-flash 2.4s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .row-flash {
+    animation: none;
+    box-shadow: inset 3px 0 0 var(--accent);
+    background-color: color-mix(in oklch, var(--accent) 14%, transparent);
+  }
+}

@@ -11,6 +11,7 @@ import { useUnsavedChanges } from "@/components/unsaved-changes";
 import { formatCalendarDate, formatInr } from "@/lib/format";
 import { toPaise } from "@/lib/money";
 import { SPLIT_METHODS, type SplitMethod } from "@/lib/splits";
+import { expenseHref } from "@/lib/expense-links";
 import type { Tag } from "@/lib/types";
 
 export type EditorMember = { userId: string; displayName: string; ownershipPct: number };
@@ -360,7 +361,7 @@ export function ExpenseEditor({
               <button type="button" className="btn btn-primary btn-press" onClick={saveAnyway} disabled={pending}>
                 Save anyway
               </button>
-              <a className="btn btn-ghost" href={`/groups/${groupId}?expense=${state.duplicate.id}#expense-${state.duplicate.id}`}>
+              <a className="btn btn-ghost" href={expenseHref(groupId, state.duplicate.id)}>
                 View existing
               </a>
             </div>

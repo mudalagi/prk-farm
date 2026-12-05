@@ -6,6 +6,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { formatCalendarDate, formatInr } from "@/lib/format";
 import { isSpend, totalSpent } from "@/lib/spend";
 import { payerLabel } from "@/lib/payers";
+import { expenseHref } from "@/lib/expense-links";
 import { displayDescription, settlementNames } from "@/lib/settlement-label";
 import { fromPaise, toPaise } from "@/lib/money";
 
@@ -166,7 +167,7 @@ export default async function TimelinePage() {
                         return (
                           <Link
                             key={e.id}
-                            href={`/groups/${e.group_id}`}
+                            href={expenseHref(e.group_id, e.id)}
                             className="rise"
                             style={{
                               animationDelay: `${(di * 3 + i) * 40}ms`,

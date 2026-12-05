@@ -7,6 +7,7 @@ import { I } from "./icons";
 import { formatCalendarDate, formatInr, formatInrSigned, firstName } from "@/lib/format";
 import { TagBreakdown, buildTagStats } from "./tag-breakdown";
 import { totalSpent } from "@/lib/spend";
+import { expenseAnchorId } from "@/lib/expense-links";
 
 export type TabMember = {
   id: string;
@@ -126,6 +127,7 @@ function EmptyState({ title, sub }: { title: string; sub?: string }) {
 }
 
 function ExpensesTab({ expenses, groupId }: { expenses: TabExpense[]; groupId: string }) {
+  useFlashLinkedRow();
   const [filterTags, setFilterTags]       = useState<string[]>([]);
   const [filterPaidBy, setFilterPaidBy]   = useState("");
   const [filterDesc, setFilterDesc]       = useState("");
@@ -503,6 +505,8 @@ function ExpensesTab({ expenses, groupId }: { expenses: TabExpense[]; groupId: s
             return (
               <div
                 key={e.id}
+                id={expenseAnchorId(e.id)}
+                className="expense-row"
                 style={{
                   padding: "16px 18px",
                   display: "flex",
@@ -882,4 +886,28 @@ function BalancesTab({
       </div>
     </div>
   );
+}
+
+// Links from Overview / Timeline point at #expense-<id> (lib/expense-links).
+// Scroll that row into view and flash it. A class is toggled on the DOM node
+// directly: :target doesn't update on client-side navigation, and no React
+// state is needed.
+function useFlashLinkedRow() {
+  useEffect(() => {
+    const flash = () => {
+      const id = decodeURIComponent(window.location.hash.slice(1));
+      if (!id.startsWith("expense-")) return;
+      const el = document.getElementById(id);
+      if (!el) return;
+      const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      el.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+      el.classList.remove("row-flash");
+      void el.offsetWidth; // restart the animation
+      el.classList.add("row-flash");
+      window.setTimeout(() => el.classList.remove("row-flash"), 2600);
+    };
+    flash();
+    window.addEventListener("hashchange", flash);
+    return () => window.removeEventListener("hashchange", flash);
+  }, []);
 }
