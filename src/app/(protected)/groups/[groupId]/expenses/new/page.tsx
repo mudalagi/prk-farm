@@ -42,6 +42,12 @@ export default async function NewExpensePage({
   const today = ymdInTimeZone(await getViewerTimeZone());
 
   const tags = (tagsRes.data ?? []) as Tag[];
+  // Tags already used in this group, suggested first in the picker.
+  const { data: groupTagRows } = await supabase
+    .from("expense_tags")
+    .select("tag_id, expenses!inner(group_id)")
+    .eq("expenses.group_id", groupId);
+  const groupTagIds = [...new Set((groupTagRows ?? []).map((r) => r.tag_id as string))];
 
   return (
     <ViewTransition
@@ -58,6 +64,7 @@ export default async function NewExpensePage({
         currentUserId={user.id}
         tenantId={tenantId}
         availableTags={tags}
+        groupTagIds={groupTagIds}
         today={today}
       />
     </main>

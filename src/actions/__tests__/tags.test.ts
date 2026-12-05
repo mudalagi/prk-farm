@@ -25,6 +25,7 @@ function buildTable(opts: {
   insertError?: { code?: string; message: string } | null;
   updateError?: { code?: string; message: string } | null;
   selectError?: { message: string } | null;
+  sameNameRows?: unknown[];
 }) {
   const chain: Record<string, unknown> = {};
   const make = () => chain;
@@ -34,6 +35,8 @@ function buildTable(opts: {
   chain.delete  = vi.fn(make);
   chain.eq      = vi.fn(make);
   chain.ilike   = vi.fn(make);
+  // createTagAction's case-insensitive pre-check: .ilike(...).limit(1)
+  chain.limit   = vi.fn().mockResolvedValue({ data: opts.sameNameRows ?? [], error: null });
   chain.single  = vi.fn().mockImplementation(async () => {
     if (opts.insertError)  return { data: null, error: opts.insertError };
     if (opts.updateError)  return { data: null, error: opts.updateError };
@@ -82,6 +85,13 @@ beforeEach(() => {
 
 // --------------- createTagAction ---------------
 describe("createTagAction", () => {
+  it("reuses an existing tag that differs only in case instead of creating a variant", async () => {
+    userTable = buildTable({ insertData: TAG, sameNameRows: [TAG] }) as ReturnType<typeof buildTable>;
+    expect(await createTagAction(TENANT, "  aGRI ", "#d4a853")).toEqual({ tag: TAG });
+    expect(userTable.insert).not.toHaveBeenCalled();
+    expect(userTable.ilike).toHaveBeenCalledWith("name", "aGRI");
+  });
+
   it("returns error when not authenticated", async () => {
     getCurrentUserMock.mockResolvedValue(null);
     expect(await createTagAction(TENANT, "Agri", "#d4a853")).toEqual({ error: "Not authenticated" });

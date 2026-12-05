@@ -78,6 +78,12 @@ export default async function EditExpensePage({
   };
 
   const tags = (tagsRes.data ?? []) as Tag[];
+  // Tags already used in this group, suggested first in the picker.
+  const { data: groupTagRows } = await supabase
+    .from("expense_tags")
+    .select("tag_id, expenses!inner(group_id)")
+    .eq("expenses.group_id", groupId);
+  const groupTagIds = [...new Set((groupTagRows ?? []).map((r) => r.tag_id as string))];
   const selectedTagIds = (expenseTagsRes.data ?? []).map((r) => r.tag_id);
 
   return (
@@ -95,6 +101,7 @@ export default async function EditExpensePage({
         currentUserId={user.id}
         tenantId={tenantId}
         availableTags={tags}
+        groupTagIds={groupTagIds}
       />
     </main>
     </ViewTransition>

@@ -10,7 +10,8 @@ import { TagPicker } from "@/components/tag-picker";
 import { useUnsavedChanges } from "@/components/unsaved-changes";
 import { formatCalendarDate, formatInr } from "@/lib/format";
 import { toPaise } from "@/lib/money";
-import { SPLIT_METHODS, type SplitMethod } from "@/lib/splits";
+import { SPLIT_METHODS, computeSplits, type SplitMethod } from "@/lib/splits";
+import { allocatePaise } from "@/lib/money";
 import { expenseHref } from "@/lib/expense-links";
 import type { Tag } from "@/lib/types";
 
@@ -36,6 +37,8 @@ type Props = {
   members: EditorMember[];
   currentUserId: string;
   availableTags: Tag[];
+  /** Tags already used in this group (suggested first). */
+  groupTagIds?: string[];
   initial?: ExpenseEditorInitial;
   /** Default date for a new expense: today in the viewer's time zone (YYYY-MM-DD). */
   today: string;
@@ -54,6 +57,7 @@ export function ExpenseEditor({
   members,
   currentUserId,
   availableTags,
+  groupTagIds,
   initial,
   today,
   onDirtyChange,
@@ -286,7 +290,12 @@ export function ExpenseEditor({
           {payerProblem && <p className="text-[13px] text-danger">{payerProblem}</p>}
         </fieldset>
 
-        <TagPicker tenantId={tenantId} availableTags={availableTags} selectedTagIds={initial?.tagIds} />
+        <TagPicker
+          tenantId={tenantId}
+          availableTags={availableTags}
+          selectedTagIds={initial?.tagIds}
+          groupTagIds={groupTagIds}
+        />
 
         {/* Split method — a radio group */}
         <div>
@@ -318,6 +327,14 @@ export function ExpenseEditor({
             </p>
           )}
         </div>
+
+        {/* Live preview of each member's share (same maths as the server). */}
+        {totalPaise > 0 && splitMethod !== "custom" && (
+          <SharePreview
+            shares={previewShares(totalPaise, splitMethod, members, mode === "edit" && !splitChanged ? initial : undefined)}
+            members={members}
+          />
+        )}
 
         {splitMethod === "custom" && (
           <fieldset className="space-y-2">
@@ -404,5 +421,44 @@ function Remaining({ paise, what }: { paise: number; what: "payers" | "shares" }
     <span aria-live="polite" className={`mono tnum text-[12px] ${zero ? "text-ink-muted" : "text-danger"}`}>
       {label}
     </span>
+  );
+}
+
+/**
+ * Each member's share in paise for the preview. On Edit with the split
+ * untouched, the stored split is kept and re-scaled to the new amount.
+ */
+function previewShares(
+  totalPaise: number,
+  method: Exclude<SplitMethod, "custom">,
+  members: EditorMember[],
+  keep?: ExpenseEditorInitial,
+): { userId: string; paise: number }[] {
+  if (keep && keep.customSplits.length > 0) {
+    const parts = allocatePaise(totalPaise, keep.customSplits.map((c) => toPaise(c.amount)));
+    return keep.customSplits.map((c, i) => ({ userId: c.userId, paise: parts[i] }));
+  }
+  const splits = computeSplits(
+    totalPaise / 100,
+    members.map((m) => ({ user_id: m.userId, ownership_pct: m.ownershipPct })),
+    method,
+  );
+  return splits.map((s) => ({ userId: s.user_id, paise: toPaise(s.share_amount) }));
+}
+
+function SharePreview({ shares, members }: { shares: { userId: string; paise: number }[]; members: EditorMember[] }) {
+  const name = (id: string) => members.find((m) => m.userId === id)?.displayName ?? "Former member";
+  return (
+    <div aria-live="polite" className="rounded-xl border border-border bg-surface-warm px-4 py-3">
+      <div className="eyebrow mb-2">Each member&apos;s share</div>
+      <ul className="space-y-1">
+        {shares.map((s) => (
+          <li key={s.userId} className="flex justify-between text-[13px] text-ink">
+            <span>{name(s.userId)}</span>
+            <span className="mono tnum">{formatInr(s.paise / 100, { decimals: 2 })}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

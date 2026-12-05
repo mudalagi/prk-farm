@@ -55,3 +55,24 @@ describe("Edit Expense matches Add Expense", () => {
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 });
+
+describe("Add Expense share preview", () => {
+  it("shows each member's share live, summing exactly", async () => {
+    const add = render(
+      <ExpenseEditor
+        mode="add"
+        groupId="g1"
+        tenantId="t"
+        members={[...members, { userId: "u3", displayName: "Raghav", ownershipPct: 0 }]}
+        currentUserId="u1"
+        availableTags={[]}
+        today="2026-12-05"
+      />,
+    );
+    fireEvent.change(add.container.querySelector('input[name="amount"]')!, { target: { value: "100" } });
+    fireEvent.click(screen.getByRole("radio", { name: /Split equally/ }));
+    const rows = Array.from(add.container.querySelectorAll("li")).map((li) => li.textContent);
+    expect(rows).toEqual(["Pavan₹33.34", "Kiran₹33.33", "Raghav₹33.33"]);
+  });
+});
+

@@ -13,11 +13,12 @@ type Props = {
   currentUserId: string;
   tenantId: string;
   availableTags: Tag[];
+  groupTagIds?: string[];
 };
 
 // Same fields as Add Expense (shared ExpenseEditor), plus Delete with a
 // confirmation step. Deletes are permanent: there is no soft delete.
-export function EditExpenseForm({ initial, groupId, members, currentUserId, tenantId, availableTags }: Props) {
+export function EditExpenseForm({ initial, groupId, members, currentUserId, tenantId, availableTags, groupTagIds }: Props) {
   const [confirming, setConfirming] = useState(false);
 
   return (
@@ -29,6 +30,7 @@ export function EditExpenseForm({ initial, groupId, members, currentUserId, tena
         members={members}
         currentUserId={currentUserId}
         availableTags={availableTags}
+        groupTagIds={groupTagIds}
         initial={initial}
         today={initial.date}
       />

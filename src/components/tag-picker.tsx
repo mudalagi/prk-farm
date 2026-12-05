@@ -3,6 +3,7 @@
 import { useState, useTransition, useRef, useEffect } from "react";
 import { createTagAction, updateTagAction } from "@/actions/tags";
 import type { Tag } from "@/lib/types";
+import { findTagByName, normalizeTagName, suggestTags } from "@/lib/tag-match";
 
 const PRESET_COLORS = [
   { label: "Gold",       value: "#d4a853" },
@@ -19,9 +20,11 @@ type Props = {
   tenantId: string;
   availableTags: Tag[];
   selectedTagIds?: string[];
+  /** Tags already used in this group's expenses; suggested first. */
+  groupTagIds?: string[];
 };
 
-export function TagPicker({ tenantId, availableTags, selectedTagIds = [] }: Props) {
+export function TagPicker({ tenantId, availableTags, selectedTagIds = [], groupTagIds = [] }: Props) {
   const [available, setAvailable] = useState<Tag[]>(availableTags);
   const [selected, setSelected] = useState<Tag[]>(
     availableTags.filter((t) => selectedTagIds.includes(t.id))
@@ -63,14 +66,16 @@ export function TagPicker({ tenantId, availableTags, selectedTagIds = [] }: Prop
     if (open && !editingTagId) inputRef.current?.focus();
   }, [open, editingTagId]);
 
-  const unselected = available.filter(
-    (t) =>
-      !selected.find((s) => s.id === t.id) &&
-      t.name.toLowerCase().includes(query.toLowerCase())
+  // Case- and space-insensitive (lib/tag-match): typing "VIjay" offers the
+  // existing "Vijay" instead of creating a variant. Group tags come first.
+  const groupTagSet = new Set(groupTagIds);
+  const unselected = suggestTags(
+    available.filter((t) => !selected.find((s) => s.id === t.id)),
+    query,
+    groupTagSet,
   );
-  const canCreate =
-    query.trim().length > 0 &&
-    !available.find((t) => t.name.toLowerCase() === query.trim().toLowerCase());
+  const exactMatch = findTagByName(available, query);
+  const canCreate = normalizeTagName(query).length > 0 && !exactMatch;
 
   function select(tag: Tag) {
     setSelected((prev) => [...prev, tag]);
@@ -315,7 +320,9 @@ export function TagPicker({ tenantId, availableTags, selectedTagIds = [] }: Prop
                     if (e.key === "Escape") { setOpen(false); setQuery(""); }
                     if (e.key === "Enter") {
                       e.preventDefault();
-                      if (canCreate) setShowCreate(true);
+                      if (exactMatch) {
+                        if (!selected.find((s) => s.id === exactMatch.id)) select(exactMatch);
+                      } else if (canCreate) setShowCreate(true);
                       else if (unselected.length === 1) select(unselected[0]);
                     }
                   }}
