@@ -221,7 +221,8 @@ export default async function GroupDetailPage({ params }: { params: Promise<{ gr
                 {isTenantAdmin && (
                   <Link
                     href={`/groups/${groupId}/edit`}
-                    title="Edit group"
+                    title="Rename group"
+                    aria-label="Rename group"
                     style={{
                       display: "inline-flex",
                       alignItems: "center",

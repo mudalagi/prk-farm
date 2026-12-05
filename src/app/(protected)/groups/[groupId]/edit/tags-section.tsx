@@ -158,7 +158,8 @@ export function TagsSection({ tenantId, initialTags }: Props) {
               <button
                 type="button"
                 onClick={() => startEdit(t)}
-                className="opacity-0 group-hover:opacity-100 transition-opacity"
+                aria-label={`Edit tag ${t.name}`}
+                className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
                 style={{ background: "none", border: "none", cursor: "pointer", padding: "2px 4px", color: "var(--ink-3)", fontSize: 12 }}
                 title="Edit tag"
               >
@@ -168,7 +169,8 @@ export function TagsSection({ tenantId, initialTags }: Props) {
                 type="button"
                 onClick={() => handleDelete(t.id)}
                 disabled={isDeletePending}
-                className="opacity-0 group-hover:opacity-100 transition-opacity"
+                aria-label={`Delete tag ${t.name}`}
+                className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
                 style={{ background: "none", border: "none", cursor: "pointer", padding: "2px 4px", color: "var(--ink-3)", fontSize: 13 }}
                 title="Delete tag"
               >

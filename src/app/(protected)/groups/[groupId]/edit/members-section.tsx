@@ -226,6 +226,7 @@ export function MembersSection({ groupId, initialMembers }: Props) {
                       }}
                     />
                     <button
+                      aria-label="Save name"
                       type="button"
                       onClick={() => saveEditName(m.userId)}
                       disabled={isNamePending}
@@ -240,6 +241,7 @@ export function MembersSection({ groupId, initialMembers }: Props) {
                     <button
                       type="button"
                       onClick={() => { setEditingNameId(null); setNameError(null); }}
+                      aria-label="Cancel editing name"
                       style={{
                         background: "none", border: "1px solid var(--rule)", borderRadius: 6,
                         padding: "3px 6px", fontSize: 12, color: "var(--ink-3)", cursor: "pointer",
@@ -254,6 +256,7 @@ export function MembersSection({ groupId, initialMembers }: Props) {
                     <button
                       type="button"
                       onClick={() => startEditName(m)}
+                      aria-label={`Edit name of ${m.displayName}`}
                       style={{ background: "none", border: "none", cursor: "pointer", padding: "0 2px", color: "var(--ink-4)", fontSize: 11, lineHeight: 1 }}
                       title="Edit name"
                     >
@@ -291,6 +294,7 @@ export function MembersSection({ groupId, initialMembers }: Props) {
                 type="button"
                 onClick={() => removeMember(m.userId)}
                 title="Remove member"
+                aria-label={`Remove ${m.displayName} from the group`}
                 style={{
                   background: "none", border: "none", cursor: "pointer",
                   padding: "4px", color: "var(--ink-4)", fontSize: 16, lineHeight: 1,

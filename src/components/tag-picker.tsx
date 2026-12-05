@@ -180,7 +180,7 @@ export function TagPicker({ tenantId, availableTags, selectedTagIds = [], groupT
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); startEdit(t); }}
-              aria-label={`Edit ${t.name}`}
+              aria-label={`Edit tag ${t.name}`}
               title="Edit tag"
               style={{ background: "none", border: "none", cursor: "pointer", padding: "0 1px", color: t.color, fontSize: 11, lineHeight: 1, opacity: 0.6 }}
             >
@@ -189,7 +189,8 @@ export function TagPicker({ tenantId, availableTags, selectedTagIds = [], groupT
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); remove(t.id); }}
-              aria-label={`Remove ${t.name}`}
+              aria-label={`Remove tag ${t.name}`}
+              title="Remove tag"
               style={{ background: "none", border: "none", cursor: "pointer", padding: "0 2px", color: t.color, fontSize: 14, lineHeight: 1, opacity: 0.7 }}
             >
               ×
@@ -361,7 +362,7 @@ export function TagPicker({ tenantId, availableTags, selectedTagIds = [], groupT
                         type="button"
                         onClick={() => startEdit(t)}
                         title="Edit tag"
-                        aria-label={`Edit ${t.name}`}
+                        aria-label={`Edit tag ${t.name}`}
                         style={{
                           background: "none", border: "none",
                           cursor: "pointer", padding: "4px 6px",
