@@ -10,7 +10,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "tenant:create": "tsx scripts/create-tenant.ts"
+    "tenant:create": "tsx scripts/create-tenant.ts",
+    "icons": "node scripts/generate-icons.mjs",
+    "test:pwa": "playwright test -c playwright.pwa.config.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.10.2",
@@ -35,6 +37,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.2.3",
     "jsdom": "^29.0.2",
+    "sharp": "0.34.5",
     "tailwindcss": "^4",
     "tsx": "^4.21.0",
     "typescript": "^5",

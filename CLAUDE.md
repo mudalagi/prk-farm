@@ -67,3 +67,12 @@ CRED-inspired dark theme. Key tokens:
 - Currency: INR formatted via `Intl.NumberFormat("en-IN")` in `src/lib/format.ts`
 
 View transitions enabled via React 19 `<ViewTransition>` + `next.config.ts` `experimental.viewTransition`.
+
+## PWA
+
+See `docs/pwa.md`. Rules:
+- **Bump `VERSION` in `public/sw.js` whenever that file changes**, and whenever a precached file (`offline.html`, icons) changes.
+- The service worker must only cache static files that are identical for every user (`/_next/static/*`, icons, `offline.html`). Never cache HTML pages, RSC payloads, API responses, downloads or per-user data.
+- Icons are generated from `assets/icon.svg` with `npm run icons`; never hand-edit the PNGs.
+- `sw.js`, `manifest.webmanifest`, `offline.html`, `/icons/*` and the favicons must stay reachable signed out (middleware matcher in `src/middleware.ts`).
+- `npm run test:pwa` runs the real-browser check against a production build.

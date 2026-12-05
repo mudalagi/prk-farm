@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F1EFE8">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1B1B1A">
+<title>Offline · Chukta</title>
+<!--
+  Shown by the service worker when a page can't be loaded. Fully self-contained:
+  no external requests, so it works with no connection at all.
+-->
+<style>
+  :root {
+    --bg: #F1EFE8; --ink: #2C2C2A; --ink-2: #5F5E5A; --rule: #D9D6CC;
+    --brand: #0F6E56; --brand-ink: #E1F5EE;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #1B1B1A; --ink: #F1EFE8; --ink-2: #B4B2A9; --rule: #33332F; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); }
+  body {
+    font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: flex; align-items: center; justify-content: center;
+    padding: calc(env(safe-area-inset-top, 0px) + 24px) calc(env(safe-area-inset-right, 0px) + 20px)
+             calc(env(safe-area-inset-bottom, 0px) + 24px) calc(env(safe-area-inset-left, 0px) + 20px);
+  }
+  main { max-width: 360px; text-align: center; }
+  svg { width: 72px; height: 72px; display: block; margin: 0 auto 20px; }
+  h1 { font-size: 22px; font-weight: 600; margin: 0 0 8px; letter-spacing: -0.01em; }
+  p { margin: 0 0 12px; color: var(--ink-2); }
+  .note { font-size: 13px; border-top: 1px solid var(--rule); padding-top: 12px; margin-top: 20px; }
+  button {
+    margin-top: 8px; font: inherit; font-weight: 600; cursor: pointer;
+    background: var(--brand); color: var(--brand-ink); border: 0; border-radius: 12px;
+    padding: 12px 28px; min-height: 44px;
+  }
+  button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+  #last { font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <svg viewBox="0 0 160 160" aria-hidden="true">
+    <circle cx="80" cy="80" r="80" fill="#0F6E56"/>
+    <path d="M 80 20 A 60 60 0 1 0 138 95" stroke="#E1F5EE" stroke-width="14" fill="none" stroke-linecap="round"/>
+    <path d="M 60 82 L 78 100 L 118 58" stroke="#E1F5EE" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  <h1>You're offline</h1>
+  <p>Chukta needs an internet connection to show your ledger. Check your connection and try again.</p>
+  <button type="button" id="retry">Try again</button>
+  <p id="last" hidden></p>
+  <p class="note">Nothing from your farm's data is stored on this device. It is only ever loaded fresh from the server.</p>
+</main>
+<script>
+  document.getElementById("retry").addEventListener("click", function () { location.reload(); });
+  window.addEventListener("online", function () { location.reload(); });
+  // A timestamp only (written by the app on each visit); never any ledger data.
+  try {
+    var t = Number(localStorage.getItem("chukta-last-online"));
+    if (t > 0) {
+      var el = document.getElementById("last");
+      el.textContent = "Last opened " + new Date(t).toLocaleString();
+      el.hidden = false;
+    }
+  } catch (e) {}
+</script>
+</body>
+</html>

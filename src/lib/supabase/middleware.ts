@@ -83,6 +83,13 @@ export async function updateSession(request: NextRequest) {
     "/auth/set-password",
     "/auth/signout",
     "/preview",
+    // PWA files. The matcher in src/middleware.ts already skips them; this is
+    // a backstop so a matcher change can't put them behind the login.
+    "/sw.js",
+    "/manifest.webmanifest",
+    "/offline.html",
+    "/icons/",
+    "/favicon.",
   ];
   const isPublicPath = publicPaths.some((p) =>
     request.nextUrl.pathname.startsWith(p),

@@ -17,7 +17,8 @@ export function MobileTopBar({ tenantName }: Props) {
         borderBottom: "1px solid var(--rule)",
         background: "var(--bg)",
         position: "sticky",
-        top: 0,
+        // Stick just below the notch / status bar (0 on devices without one).
+        top: "env(safe-area-inset-top, 0px)",
         zIndex: 20,
       }}
     >

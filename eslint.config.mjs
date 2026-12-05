@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Production build used by the PWA browser test (playwright.pwa.config.ts).
+    ".next-pwa/**",
     // Design reference bundle — prototypes, not production code.
     "design_handoff_farm_share_ledger/**",
   ]),

@@ -1,0 +1,6 @@
+<svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="chukta">
+  <title>chukta</title>
+  <circle cx="80" cy="80" r="80" fill="#0F6E56"/>
+  <path d="M 80 20 A 60 60 0 1 0 138 95" stroke="#E1F5EE" stroke-width="14" fill="none" stroke-linecap="round"/>
+  <path d="M 60 82 L 78 100 L 118 58" stroke="#E1F5EE" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

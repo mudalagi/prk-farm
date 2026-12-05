@@ -18,6 +18,16 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
+## Installable app (PWA)
+
+Chukta installs as an app on Android, iOS and desktop Chrome/Edge, and shows an offline page when there's no connection. Only static, identical-for-everyone files are cached; pages and data never are.
+
+- Change the icon: edit `assets/icon.svg`, then run `npm run icons`.
+- **Whenever `public/sw.js` changes, bump its `VERSION` constant.**
+- Tests: `npm test` (unit) and `npm run test:pwa` (real browser, production build).
+
+Full details, including what is and isn't cached and the manual device checks, are in [docs/pwa.md](docs/pwa.md).
+
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
 ## Learn More

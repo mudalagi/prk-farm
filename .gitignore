@@ -52,3 +52,8 @@ context.md
 # design screenshots
 *.png
 !public/icon-*.png
+
+# PWA browser test build (playwright.pwa.config.ts)
+/.next-pwa/
+/test-results/
+/playwright-report/

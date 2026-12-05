@@ -66,7 +66,7 @@ export function PwaInstallBanner() {
       role="banner"
       style={{
         position: "fixed",
-        bottom: 24,
+        bottom: "calc(env(safe-area-inset-bottom, 0px) + 24px)",
         left: "50%",
         transform: "translateX(-50%)",
         zIndex: 9999,
@@ -84,7 +84,7 @@ export function PwaInstallBanner() {
       {/* Icon */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src="/icon-72.png"
+        src="/icons/icon-192.png"
         alt=""
         width={44}
         height={44}
