@@ -9,6 +9,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { isSpend, spendByGroup, spendRows, totalSpent as sumSpent } from "@/lib/spend";
 import { fromPaise, toPaise } from "@/lib/money";
+import { DEFAULT_TIME_ZONE, ymdInTimeZone } from "@/lib/timezone";
 
 export type ReportRange = {
   start: string; // ISO yyyy-mm-dd, inclusive
@@ -367,8 +368,13 @@ export type RangePresetId =
 
 // "monthly" is the default delivery; it always means *last calendar month*
 // (matches the cron that runs on the 1st of each month).
-export function rangeForPreset(preset: RangePresetId, now: Date = new Date()): ReportRange {
-  const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+export function rangeForPreset(
+  preset: RangePresetId,
+  now: Date = new Date(),
+  tz: string = DEFAULT_TIME_ZONE,
+): ReportRange {
+  // "Today" is the viewer's calendar date (UTC-midnight Date for arithmetic).
+  const today = new Date(`${ymdInTimeZone(tz, now)}T00:00:00Z`);
   switch (preset) {
     case "last-month": {
       const lastMonth = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 1, 1));
@@ -433,7 +439,7 @@ export function rangeForPreset(preset: RangePresetId, now: Date = new Date()): R
     }
     case "custom": {
       // Caller should supply explicit start/end; fall through to this-month.
-      return rangeForPreset("this-month", now);
+      return rangeForPreset("this-month", now, tz);
     }
   }
 }

@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { I } from "./icons";
+import { DEFAULT_TIME_ZONE, ymdInTimeZone } from "@/lib/timezone";
 
 // Dashboard card that surfaces the monthly statement and gives the user
 // a one-click download. "Download" navigates with ?print=1 so the report
 // page fires the browser print dialog as soon as it paints.
 
-function lastMonthLabel(): string {
-  const now = new Date();
-  const lastMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+// "Last month" relative to the viewer's calendar date in `tz`.
+function lastMonthLabel(tz: string): string {
+  const [y, m] = ymdInTimeZone(tz).split("-").map(Number);
+  const lastMonth = new Date(Date.UTC(y, m - 2, 1));
   return lastMonth.toLocaleDateString("en-IN", {
     month: "long",
     year: "numeric",
@@ -15,8 +17,8 @@ function lastMonthLabel(): string {
   });
 }
 
-export function ReportsCtaCard() {
-  const periodLabel = lastMonthLabel();
+export function ReportsCtaCard({ tz = DEFAULT_TIME_ZONE }: { tz?: string }) {
+  const periodLabel = lastMonthLabel(tz);
   return (
     <section
       className="card rise"

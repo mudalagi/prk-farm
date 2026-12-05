@@ -62,10 +62,24 @@ export function firstName(name: string | null | undefined): string {
   return name.trim().split(/\s+/)[0];
 }
 
+// Format a calendar date ("YYYY-MM-DD", e.g. expenses.date). It has no time
+// or zone, so it's rendered in UTC: the day never shifts with the viewer's
+// or server's zone (new Date("2026-05-17") is UTC midnight, which shows as
+// 16 May in any zone west of UTC).
+export function formatCalendarDate(
+  ymd: string,
+  opts: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" },
+): string {
+  const d = new Date(`${ymd.slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return ymd;
+  return d.toLocaleDateString("en-IN", { ...opts, timeZone: "UTC" });
+}
+
 // "just now" / "5m ago" / "3h ago" / "6d ago" / "12 Mar 2026".
 // Admin area (members-tab, invites-tab) uses its own variants with
-// yesterday/weeks/months buckets.
-export function formatUpdatedAt(iso: string): string {
+// yesterday/weeks/months buckets. `tz` is the viewer's zone (older dates
+// are shown as a calendar date in it); defaults to India time.
+export function formatUpdatedAt(iso: string, tz: string = "Asia/Kolkata"): string {
   const then = new Date(iso).getTime();
   const diff = Date.now() - then;
   const m = Math.round(diff / 60_000);
@@ -75,5 +89,5 @@ export function formatUpdatedAt(iso: string): string {
   if (h < 24) return `${h}h ago`;
   const d = Math.round(h / 24);
   if (d < 14) return `${d}d ago`;
-  return new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  return new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: tz });
 }

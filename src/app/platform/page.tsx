@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { I } from "@/components/ui/icons";
 import { DeleteTenantDialog } from "./_components/delete-tenant-dialog";
+import { getViewerTimeZone } from "@/lib/timezone-server";
 
 type TenantRow = {
   id: string;
@@ -17,6 +18,7 @@ type DomainRow = {
 };
 export default async function PlatformHomePage() {
   const supabase = await createClient();
+  const tz = await getViewerTimeZone();
 
   const [tenantsRes, domainsRes, membersRes, auditRes] = await Promise.all([
     supabase.from("tenants").select("id, name, slug, created_at").order("created_at", { ascending: false }),
@@ -242,7 +244,7 @@ export default async function PlatformHomePage() {
                 {a.resource_type ?? "—"} {a.resource_id ? `· ${a.resource_id}` : ""}
               </div>
               <div className="mono" style={{ fontSize: 11, color: "var(--ink-3)", textAlign: "right" }}>
-                {new Date(a.created_at).toLocaleString("en-IN")}
+                {new Date(a.created_at).toLocaleString("en-IN", { timeZone: tz })}
               </div>
             </div>
           ))

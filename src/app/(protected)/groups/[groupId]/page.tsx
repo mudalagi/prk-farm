@@ -13,6 +13,7 @@ import { simplifyTransfers } from "@/lib/simplify-transfers";
 import { totalSpent } from "@/lib/spend";
 import { latestActivity } from "@/lib/group-activity";
 import { displayDescription, settlementNames } from "@/lib/settlement-label";
+import { getViewerTimeZone } from "@/lib/timezone-server";
 
 type BalanceRow = { group_id: string; creditor_id: string; debtor_id: string; net_amount: number };
 
@@ -141,7 +142,7 @@ export default async function GroupDetailPage({ params }: { params: Promise<{ gr
   const total = totalSpent(expenses);
   const myBal = netById.get(user.id) ?? 0;
   // "Updated" = latest expense / settlement / edit, not just the group row.
-  const updatedLabel = formatUpdatedAt(latestActivity(group.updated_at, rawExpenses));
+  const updatedLabel = formatUpdatedAt(latestActivity(group.updated_at, rawExpenses), await getViewerTimeZone());
 
   return (
     <ViewTransition

@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import { Avatar } from "./avatar";
 import { BalanceRibbon } from "./balance-ribbon";
 import { I } from "./icons";
-import { formatInr, formatInrSigned, firstName } from "@/lib/format";
+import { formatCalendarDate, formatInr, formatInrSigned, firstName } from "@/lib/format";
 import { TagBreakdown, buildTagStats } from "./tag-breakdown";
 import { totalSpent } from "@/lib/spend";
 
@@ -499,7 +499,7 @@ function ExpensesTab({ expenses, groupId }: { expenses: TabExpense[]; groupId: s
           />
         ) : (
           filtered.map((e, i) => {
-            const day = new Date(e.date).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+            const day = formatCalendarDate(e.date);
             return (
               <div
                 key={e.id}

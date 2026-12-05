@@ -12,6 +12,9 @@ import {
 } from "./report-data";
 import { ReportToolbar } from "./report-toolbar";
 import "./report.css";
+import { formatCalendarDate } from "@/lib/format";
+import { formatDateTimeInTimeZone, timeZoneLabel } from "@/lib/timezone";
+import { getViewerTimeZone } from "@/lib/timezone-server";
 
 const VALID_PRESETS: RangePresetId[] = [
   "this-week",
@@ -23,11 +26,14 @@ const VALID_PRESETS: RangePresetId[] = [
   "custom",
 ];
 
-function resolveRange(params: {
-  preset?: string;
-  start?: string;
-  end?: string;
-}): { range: ReportRange; presetId: RangePresetId | null } {
+function resolveRange(
+  params: {
+    preset?: string;
+    start?: string;
+    end?: string;
+  },
+  tz: string,
+): { range: ReportRange; presetId: RangePresetId | null } {
   const { preset, start, end } = params;
   // Explicit start+end with no preset = custom range.
   if (start && end && isIsoDate(start) && isIsoDate(end) && (!preset || preset === "custom")) {
@@ -35,12 +41,12 @@ function resolveRange(params: {
   }
   if (preset && VALID_PRESETS.includes(preset as RangePresetId)) {
     return {
-      range: rangeForPreset(preset as RangePresetId),
+      range: rangeForPreset(preset as RangePresetId, new Date(), tz),
       presetId: preset as RangePresetId,
     };
   }
   // Default: last month (the cron's contract).
-  return { range: rangeForPreset("last-month"), presetId: "last-month" };
+  return { range: rangeForPreset("last-month", new Date(), tz), presetId: "last-month" };
 }
 
 function isIsoDate(s: string): boolean {
@@ -54,18 +60,15 @@ export default async function ReportsPage({
 }) {
   const { user, tenantId } = await requireUserAndTenant();
   const params = await searchParams;
-  const { range, presetId } = resolveRange(params);
+  const tz = await getViewerTimeZone();
+  const { range, presetId } = resolveRange(params, tz);
 
   const data = await fetchReportData(tenantId, range, user.id);
 
-  const generated = new Date(data.generatedAt).toLocaleString("en-IN", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
+  // In the viewer's zone (it was UTC), with the zone named. The browser's
+  // "Save as PDF" prints this same text.
+  const generatedAt = new Date(data.generatedAt);
+  const generated = `${formatDateTimeInTimeZone(tz, generatedAt)} ${timeZoneLabel(tz, generatedAt)}`;
 
   const maxPaid = Math.max(1, ...data.members.map((m) => m.paid));
   const myNet = data.myStat?.net ?? 0;
@@ -180,10 +183,7 @@ export default async function ReportsPage({
                         <span>{firstName(e.paidByName)} paid</span>
                         <span>{e.groupName}</span>
                         <span>
-                          {new Date(e.date).toLocaleDateString("en-IN", {
-                            day: "numeric",
-                            month: "short",
-                          })}
+                          {formatCalendarDate(e.date)}
                         </span>
                       </div>
                     </div>

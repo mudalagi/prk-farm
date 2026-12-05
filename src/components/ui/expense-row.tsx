@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Avatar } from "./avatar";
-import { formatInr, firstName } from "@/lib/format";
+import { formatCalendarDate, formatInr, firstName } from "@/lib/format";
 
 type Props = {
   href: string;
@@ -25,7 +25,7 @@ export function ExpenseRow({
   isLast = false,
   compact = false,
 }: Props) {
-  const day = new Date(date).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+  const day = formatCalendarDate(date);
 
   return (
     <Link

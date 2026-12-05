@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import { ViewTransition } from "react";
 import { Avatar } from "@/components/ui/avatar";
-import { formatInr } from "@/lib/format";
+import { formatCalendarDate, formatInr } from "@/lib/format";
 import { isSpend, totalSpent } from "@/lib/spend";
 import { displayDescription, settlementNames } from "@/lib/settlement-label";
 import { fromPaise, toPaise } from "@/lib/money";
@@ -122,9 +122,9 @@ export default async function TimelinePage() {
                 }}
               />
               {dates.map((d, di) => {
-                const dObj = new Date(d);
-                const day = dObj.getDate();
-                const month = dObj.toLocaleDateString("en-IN", { month: "short" });
+                // Calendar dates: read in UTC so the day never shifts.
+                const day = Number(d.slice(8, 10));
+                const month = formatCalendarDate(d, { month: "short" });
                 const items = byDate.get(d)!;
                 return (
                   <div key={d} style={{ display: "flex", gap: 16, marginBottom: 20 }}>

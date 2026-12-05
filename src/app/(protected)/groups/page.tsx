@@ -7,6 +7,7 @@ import { I } from "@/components/ui/icons";
 import { formatUpdatedAt } from "@/lib/format";
 import { spendByGroup } from "@/lib/spend";
 import { byLatestActivity, latestActivityByGroup } from "@/lib/group-activity";
+import { getViewerTimeZone } from "@/lib/timezone-server";
 
 type BalanceRow = { group_id: string; creditor_id: string; debtor_id: string; net_amount: number };
 
@@ -14,6 +15,7 @@ export default async function GroupsPage() {
   const { user, tenantId } = await requireUserAndTenant();
 
   const supabase = await createClient();
+  const tz = await getViewerTimeZone();
 
   const groupsRes = await supabase
     .from("groups")
@@ -182,7 +184,7 @@ export default async function GroupsPage() {
                     expenseCount={summary.count}
                     totalInr={summary.total}
                     myBalance={myBal ?? null}
-                    updatedLabel={formatUpdatedAt(activityByGroup.get(g.id) ?? g.updated_at)}
+                    updatedLabel={formatUpdatedAt(activityByGroup.get(g.id) ?? g.updated_at, tz)}
                     idx={i}
                   />
                 );

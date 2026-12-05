@@ -12,7 +12,7 @@ import { I } from "@/components/ui/icons";
 import { firstName } from "@/lib/format";
 import { spendByGroup, spendRows } from "@/lib/spend";
 import { byLatestActivity, latestActivityByGroup } from "@/lib/group-activity";
-import { lastNDays } from "@/lib/timezone";
+import { hourInTimeZone, lastNDays } from "@/lib/timezone";
 import { getViewerTimeZone } from "@/lib/timezone-server";
 import { displayDescription, settlementNames } from "@/lib/settlement-label";
 
@@ -37,14 +37,14 @@ function weekBuckets(
 
 type BalanceRow = { group_id: string; creditor_id: string; debtor_id: string; net_amount: number };
 
-function greet() {
-  const h = new Date().getHours();
+function greet(tz: string) {
+  const h = hourInTimeZone(tz);
   return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
 }
 
-function formatDateHeader(d: Date) {
-  const weekday = d.toLocaleDateString("en-IN", { weekday: "short" });
-  const day = d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+function formatDateHeader(d: Date, tz: string) {
+  const weekday = d.toLocaleDateString("en-IN", { weekday: "short", timeZone: tz });
+  const day = d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: tz });
   return `${weekday} · ${day}`;
 }
 
@@ -164,9 +164,9 @@ export default async function DashboardPage() {
     myBalanceByGroup.set(b.group_id, cur + delta);
   }
 
-  const greeting = greet();
+  const greeting = greet(tz);
   const first = firstName(profile?.display_name);
-  const today = formatDateHeader(new Date());
+  const today = formatDateHeader(new Date(), tz);
   const showDesktopLogExpense = groups.length > 0;
   const firstGroupId = groups[0]?.id;
 
@@ -430,7 +430,7 @@ export default async function DashboardPage() {
                   .filter((m): m is GroupCardMember => m !== null);
                 const totals = totalsByGroup.get(g.id) ?? { total: 0, count: 0 };
                 const myBal = myBalanceByGroup.get(g.id);
-                const updated = new Date(activityByGroup.get(g.id) ?? g.updated_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+                const updated = new Date(activityByGroup.get(g.id) ?? g.updated_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: tz });
                 return (
                   <GroupCard
                     key={g.id}
@@ -450,7 +450,7 @@ export default async function DashboardPage() {
 
           {/* Monthly statement — visible only once there's at least one
               group worth reporting on. */}
-          {groups.length > 0 && <ReportsCtaCard />}
+          {groups.length > 0 && <ReportsCtaCard tz={tz} />}
 
           {/* Recent */}
           <SectionHeader

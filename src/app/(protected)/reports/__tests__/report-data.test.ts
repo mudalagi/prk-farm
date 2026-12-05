@@ -11,6 +11,14 @@ import {
 const NOW = new Date("2026-04-18T10:00:00Z");
 
 describe("rangeForPreset", () => {
+  it("uses the viewer's calendar date, not UTC", () => {
+    // 30 Nov 20:00 UTC is already 1 Dec in India.
+    const lateNov = new Date("2026-11-30T20:00:00Z");
+    expect(rangeForPreset("this-month", lateNov, "Asia/Kolkata").start).toBe("2026-12-01");
+    expect(rangeForPreset("this-month", lateNov, "UTC").start).toBe("2026-11-01");
+    expect(rangeForPreset("last-month", lateNov, "Asia/Kolkata").start).toBe("2026-11-01");
+  });
+
   it("last-month resolves to the previous calendar month with kind=monthly", () => {
     expect(rangeForPreset("last-month", NOW)).toMatchObject({
       start: "2026-03-01",
