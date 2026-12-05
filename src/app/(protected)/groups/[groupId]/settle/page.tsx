@@ -2,6 +2,8 @@ import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
 import { SettleForm } from "./settle-form";
 import { WorkflowHeader } from "@/components/workflow-header";
+import { getViewerTimeZone } from "@/lib/timezone-server";
+import { ymdInTimeZone } from "@/lib/timezone";
 import { requireWorkflowGroup } from "@/lib/group-context-server";
 import { simplifyTransfers, type BalanceRow } from "@/lib/simplify-transfers";
 
@@ -67,6 +69,7 @@ export default async function SettlePage({
         members={members}
         currentUserId={user.id}
         balanceMap={balanceMap}
+        today={ymdInTimeZone(await getViewerTimeZone())}
       />
     </main>
   );
