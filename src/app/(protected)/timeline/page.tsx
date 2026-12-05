@@ -4,6 +4,8 @@ import Link from "next/link";
 import { ViewTransition } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { formatInr } from "@/lib/format";
+import { isSpend, totalSpent } from "@/lib/spend";
+import { fromPaise, toPaise } from "@/lib/money";
 
 type ExpenseRow = {
   id: string;
@@ -12,6 +14,7 @@ type ExpenseRow = {
   amount: number;
   date: string;
   paid_by: string;
+  is_settlement: boolean | null;
   profiles: { display_name: string } | null;
   groups: { name: string } | null;
 };
@@ -31,7 +34,7 @@ export default async function TimelinePage() {
     ? await supabase
         .from("expenses")
         .select(
-          "id, group_id, description, amount, date, paid_by, profiles!expenses_paid_by_fkey(display_name), groups!inner(name)",
+          "id, group_id, description, amount, date, paid_by, is_settlement, profiles!expenses_paid_by_fkey(display_name), groups!inner(name)",
         )
         .in("group_id", groupIds)
         .order("date", { ascending: false })
@@ -40,15 +43,16 @@ export default async function TimelinePage() {
 
   const rows = (expensesRes.data ?? []) as unknown as ExpenseRow[];
 
-  // Running total by chronological order (oldest → newest).
+  // Running total of spend by chronological order (oldest → newest).
+  // Settlements are listed but don't add to it (see lib/spend.ts).
   const asc = [...rows].sort((a, b) => a.date.localeCompare(b.date));
   const running = new Map<string, number>();
-  let run = 0;
+  let runPaise = 0;
   for (const e of asc) {
-    run += Number(e.amount);
-    running.set(e.id, run);
+    if (isSpend(e)) runPaise += toPaise(e.amount);
+    running.set(e.id, fromPaise(runPaise));
   }
-  const grandTotal = run;
+  const grandTotal = totalSpent(rows);
 
   // Group by date (newest first).
   const byDate = new Map<string, ExpenseRow[]>();

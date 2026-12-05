@@ -6,6 +6,7 @@ import { BalanceRibbon } from "./balance-ribbon";
 import { I } from "./icons";
 import { formatInr, formatInrSigned, firstName } from "@/lib/format";
 import { TagBreakdown, buildTagStats } from "./tag-breakdown";
+import { totalSpent } from "@/lib/spend";
 
 export type TabMember = {
   id: string;
@@ -319,7 +320,7 @@ function ExpensesTab({ expenses, groupId }: { expenses: TabExpense[]; groupId: s
               </span>
               <span style={{ width: 2, height: 2, borderRadius: "50%", background: "var(--ink-4)", flexShrink: 0 }} />
               <span className="mono tnum" style={{ fontSize: 11, color: "var(--ink-2)", fontWeight: 500 }}>
-                {formatInr(filtered.filter((e) => !e.is_settlement).reduce((sum, e) => sum + e.amount, 0))}
+                {formatInr(totalSpent(filtered))}
               </span>
               <button
                 type="button"
@@ -448,7 +449,7 @@ function ExpensesTab({ expenses, groupId }: { expenses: TabExpense[]; groupId: s
       {(() => {
         const tagStats = buildTagStats(expenses);
         if (tagStats.length === 0) return null;
-        const grandTotal = expenses.filter((e) => !e.is_settlement).reduce((s, e) => s + e.amount, 0);
+        const grandTotal = totalSpent(expenses);
         return (
           <details style={{ marginBottom: 16 }}>
             <summary

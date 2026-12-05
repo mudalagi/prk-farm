@@ -1,6 +1,7 @@
 "use client";
 
 import { formatInr } from "@/lib/format";
+import { isSpend } from "@/lib/spend";
 
 export type TagStat = {
   id: string;
@@ -116,7 +117,7 @@ export function buildTagStats(
   const map = new Map<string, TagStat>();
 
   for (const e of expenses) {
-    if (e.is_settlement) continue;
+    if (!isSpend(e)) continue;
     const amt = Number(e.amount);
     const tags = e.tags ?? [];
 

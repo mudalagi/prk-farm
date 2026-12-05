@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getActiveTenantId } from "@/lib/tenant";
+import { totalSpent } from "@/lib/spend";
 import * as XLSX from "xlsx";
 import PDFDocument from "pdfkit";
 
@@ -332,7 +333,8 @@ async function toPDF(data: ExportData): Promise<NextResponse> {
   doc.moveDown(2.5);
 
   // Summary stats
-  const totalAmount = expenses.reduce((s, e) => s + e.amount, 0);
+  // Settlements are transfers, not spend (see lib/spend.ts).
+  const totalAmount = totalSpent(expenses);
   const stats = [
     ["Total Expenses", expenses.length.toString()],
     ["Total Amount", `₹${totalAmount.toLocaleString("en-IN")}`],

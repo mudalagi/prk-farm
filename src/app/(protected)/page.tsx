@@ -10,6 +10,7 @@ import { ExpenseRow } from "@/components/ui/expense-row";
 import { ReportsCtaCard } from "@/components/ui/reports-cta-card";
 import { I } from "@/components/ui/icons";
 import { firstName } from "@/lib/format";
+import { spendByGroup, spendRows } from "@/lib/spend";
 
 function weekBuckets(rows: { date: string; amount: number }[]): { total: number; spark: number[] } {
   const today = new Date();
@@ -95,9 +96,13 @@ export default async function DashboardPage() {
           .order("created_at", { ascending: false })
           .limit(6),
         supabase.from("group_balances").select("*").in("group_id", groupIds),
-        supabase.from("expenses").select("group_id, amount, date").in("group_id", groupIds),
+        supabase.from("expenses").select("group_id, amount, date, is_settlement").in("group_id", groupIds),
       ])
-    : [{ data: [] as unknown[] }, { data: [] as BalanceRow[] }, { data: [] as { group_id: string; amount: number; date: string }[] }];
+    : [
+        { data: [] as unknown[] },
+        { data: [] as BalanceRow[] },
+        { data: [] as { group_id: string; amount: number; date: string; is_settlement: boolean | null }[] },
+      ];
 
   type ExpenseRowRaw = {
     id: string;
@@ -111,16 +116,15 @@ export default async function DashboardPage() {
   };
   const recentExpenses = (expensesRes.data ?? []) as ExpenseRowRaw[];
   const balances = (balancesRes.data ?? []) as BalanceRow[];
-  const groupExpenseTotals = (groupTotalsRes.data ?? []) as { group_id: string; amount: number; date: string }[];
-  const week = weekBuckets(groupExpenseTotals);
-
-  const totalsByGroup = new Map<string, { total: number; count: number }>();
-  for (const e of groupExpenseTotals) {
-    const cur = totalsByGroup.get(e.group_id) ?? { total: 0, count: 0 };
-    cur.total += Number(e.amount);
-    cur.count += 1;
-    totalsByGroup.set(e.group_id, cur);
-  }
+  const groupExpenseTotals = (groupTotalsRes.data ?? []) as {
+    group_id: string;
+    amount: number;
+    date: string;
+    is_settlement: boolean | null;
+  }[];
+  // Settlements are transfers, not spend (see lib/spend.ts).
+  const week = weekBuckets(spendRows(groupExpenseTotals));
+  const totalsByGroup = spendByGroup(groupExpenseTotals);
 
   const myBalanceByGroup = new Map<string, number>();
   for (const b of balances) {

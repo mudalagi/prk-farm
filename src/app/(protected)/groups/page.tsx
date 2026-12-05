@@ -5,6 +5,7 @@ import { ViewTransition } from "react";
 import { GroupCard, type GroupCardMember } from "@/components/ui/group-card";
 import { I } from "@/components/ui/icons";
 import { formatUpdatedAt } from "@/lib/format";
+import { spendByGroup } from "@/lib/spend";
 
 type BalanceRow = { group_id: string; creditor_id: string; debtor_id: string; net_amount: number };
 
@@ -34,20 +35,18 @@ export default async function GroupsPage() {
   const [balancesRes, totalsRes] = groupIds.length
     ? await Promise.all([
         supabase.from("group_balances").select("*").in("group_id", groupIds),
-        supabase.from("expenses").select("group_id, amount").in("group_id", groupIds),
+        supabase.from("expenses").select("group_id, amount, is_settlement").in("group_id", groupIds),
       ])
-    : [{ data: [] as BalanceRow[] }, { data: [] as { group_id: string; amount: number }[] }];
+    : [
+        { data: [] as BalanceRow[] },
+        { data: [] as { group_id: string; amount: number; is_settlement: boolean | null }[] },
+      ];
 
   const balances = (balancesRes.data ?? []) as BalanceRow[];
-  const totals = (totalsRes.data ?? []) as { group_id: string; amount: number }[];
+  const totals = (totalsRes.data ?? []) as { group_id: string; amount: number; is_settlement: boolean | null }[];
 
-  const totalsByGroup = new Map<string, { total: number; count: number }>();
-  for (const e of totals) {
-    const cur = totalsByGroup.get(e.group_id) ?? { total: 0, count: 0 };
-    cur.total += Number(e.amount);
-    cur.count += 1;
-    totalsByGroup.set(e.group_id, cur);
-  }
+  // Settlements are transfers, not spend (see lib/spend.ts).
+  const totalsByGroup = spendByGroup(totals);
 
   const myBalanceByGroup = new Map<string, number>();
   for (const b of balances) {

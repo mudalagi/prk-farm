@@ -10,6 +10,7 @@ import { I } from "@/components/ui/icons";
 import { formatInr, formatInrSigned, formatUpdatedAt } from "@/lib/format";
 import { ImportExportButtons } from "@/components/import-export-buttons";
 import { simplifyTransfers } from "@/lib/simplify-transfers";
+import { totalSpent } from "@/lib/spend";
 
 type BalanceRow = { group_id: string; creditor_id: string; debtor_id: string; net_amount: number };
 
@@ -125,8 +126,8 @@ export default async function GroupDetailPage({ params }: { params: Promise<{ gr
     .filter((b) => Number(b.net_amount) > 1)
     .map((b) => ({ from: b.debtor_id, to: b.creditor_id, amount: Math.round(Number(b.net_amount)) }));
 
-  // Exclude settlements from the total farm spend figure.
-  const total = expenses.filter((e) => !e.is_settlement).reduce((a, e) => a + e.amount, 0);
+  // Settlements are transfers, not spend (see lib/spend.ts).
+  const total = totalSpent(expenses);
   const myBal = netById.get(user.id) ?? 0;
   const updatedLabel = formatUpdatedAt(group.updated_at);
 

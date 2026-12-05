@@ -4,6 +4,7 @@ import { GroupDetailTabs, type TabMember, type TabExpense, type TabTransfer } fr
 import { I } from "@/components/ui/icons";
 import { formatInr, formatInrSigned } from "@/lib/format";
 import { EXPENSES, CURRENT_USER_ID, memberById } from "../seed";
+import { totalSpent } from "@/lib/spend";
 
 const GROUP = { id: "g1", name: "Crop Season 2026", tag: "active", updated_at_label: "2 hours ago" };
 const GROUP_MEMBERS = ["u1", "u2", "u3", "u4", "u5", "u6"];
@@ -65,7 +66,7 @@ export default function PreviewGroupPage() {
   });
 
   const transfers = simplifyFromNet(IN_GROUP_BALANCES);
-  const total = expenses.reduce((a, e) => a + e.amount, 0);
+  const total = totalSpent(expenses);
   const myBal = IN_GROUP_BALANCES[CURRENT_USER_ID] ?? 0;
 
   return (

@@ -7,6 +7,8 @@
 // ownership percentages change.
 
 import { createClient } from "@/lib/supabase/server";
+import { isSpend, spendByGroup, spendRows, totalSpent as sumSpent } from "@/lib/spend";
+import { fromPaise, toPaise } from "@/lib/money";
 
 export type ReportRange = {
   start: string; // ISO yyyy-mm-dd, inclusive
@@ -159,7 +161,7 @@ export async function fetchReportData(
     supabase
       .from("expenses")
       .select(
-        "id, group_id, description, amount, date, paid_by, " +
+        "id, group_id, description, amount, date, paid_by, is_settlement, " +
           "profiles!expenses_paid_by_fkey(display_name), " +
           "groups!inner(id, name, tenant_id), " +
           "expense_splits(user_id, share_amount), " +
@@ -181,6 +183,7 @@ export async function fetchReportData(
     amount: number;
     date: string;
     paid_by: string;
+    is_settlement: boolean | null;
     profiles: { display_name: string } | null;
     groups: { id: string; name: string; tenant_id: string } | null;
     expense_splits: { user_id: string; share_amount: number }[] | null;
@@ -190,26 +193,32 @@ export async function fetchReportData(
   const memberRows = (membersRes.data ?? []) as unknown as MemberRow[];
   const groupRows = (groupsRes.data ?? []) as unknown as GroupRow[];
   const expenseRows = (expensesRes.data ?? []) as unknown as ExpenseRow[];
+  // Spend figures (totals, per-group, top expenses, paid / share) exclude
+  // settlements: they are transfers, not spend (see lib/spend.ts). Each
+  // member's net still includes them, since net is a balance and feeds the
+  // settle-up suggestions below.
+  const spendExpenseRows = spendRows(expenseRows);
 
   const nameByMember = new Map<string, string>();
   for (const m of memberRows) {
     if (m.profiles) nameByMember.set(m.profiles.id, m.profiles.display_name);
   }
 
-  // Per-member paid + owes-share accumulators.
+  // Per-member accumulators, in paise. paid/owes = spend only; net = balance
+  // (spend and settlements).
   const paidBy = new Map<string, number>();
   const owesBy = new Map<string, number>();
-  for (const m of memberRows) {
-    if (m.profiles) {
-      paidBy.set(m.profiles.id, 0);
-      owesBy.set(m.profiles.id, 0);
-    }
-  }
+  const netBy = new Map<string, number>();
+  const add = (m: Map<string, number>, id: string, paise: number) => m.set(id, (m.get(id) ?? 0) + paise);
   for (const e of expenseRows) {
-    const amt = Number(e.amount);
-    paidBy.set(e.paid_by, (paidBy.get(e.paid_by) ?? 0) + amt);
+    const amt = toPaise(e.amount);
+    const spend = isSpend(e);
+    if (spend) add(paidBy, e.paid_by, amt);
+    add(netBy, e.paid_by, amt);
     for (const s of e.expense_splits ?? []) {
-      owesBy.set(s.user_id, (owesBy.get(s.user_id) ?? 0) + Number(s.share_amount));
+      const share = toPaise(s.share_amount);
+      if (spend) add(owesBy, s.user_id, share);
+      add(netBy, s.user_id, -share);
     }
   }
 
@@ -217,20 +226,18 @@ export async function fetchReportData(
     .filter((m) => m.profiles)
     .map((m) => {
       const id = m.profiles!.id;
-      const paid = paidBy.get(id) ?? 0;
-      const owesShare = owesBy.get(id) ?? 0;
       return {
         id,
         name: m.profiles!.display_name,
-        paid,
-        owesShare,
-        net: paid - owesShare,
+        paid: fromPaise(paidBy.get(id) ?? 0),
+        owesShare: fromPaise(owesBy.get(id) ?? 0),
+        net: fromPaise(netBy.get(id) ?? 0),
       };
     })
     .sort((a, b) => b.paid - a.paid);
 
   // Top 5 expenses by amount.
-  const topExpenses: ReportExpense[] = [...expenseRows]
+  const topExpenses: ReportExpense[] = [...spendExpenseRows]
     .sort((a, b) => Number(b.amount) - Number(a.amount))
     .slice(0, 5)
     .map((e) => ({
@@ -244,15 +251,9 @@ export async function fetchReportData(
       groupName: e.groups?.name ?? "—",
     }));
 
-  // Per-group totals in the period.
-  const groupTotal = new Map<string, { total: number; count: number }>();
-  for (const e of expenseRows) {
-    const cur = groupTotal.get(e.group_id) ?? { total: 0, count: 0 };
-    cur.total += Number(e.amount);
-    cur.count += 1;
-    groupTotal.set(e.group_id, cur);
-  }
-  const totalSpent = Array.from(groupTotal.values()).reduce((a, g) => a + g.total, 0);
+  // Per-group spend in the period.
+  const groupTotal = spendByGroup(expenseRows);
+  const totalSpent = sumSpent(expenseRows);
 
   // Prior-period totals for delta. Fetched only for groups with activity in
   // the current window so we don't pull data we won't display.
@@ -262,13 +263,12 @@ export async function fetchReportData(
   if (activeGroupIds.length > 0) {
     const prevRes = await supabase
       .from("expenses")
-      .select("group_id, amount")
+      .select("group_id, amount, is_settlement")
       .in("group_id", activeGroupIds)
       .gte("date", prev.start)
       .lte("date", prev.end);
-    for (const r of (prevRes.data ?? []) as { group_id: string; amount: number }[]) {
-      prevTotals.set(r.group_id, (prevTotals.get(r.group_id) ?? 0) + Number(r.amount));
-    }
+    const prevRows = (prevRes.data ?? []) as { group_id: string; amount: number; is_settlement: boolean | null }[];
+    for (const [id, v] of spendByGroup(prevRows)) prevTotals.set(id, v.total);
   }
 
   const groups: ReportGroupStat[] = groupRows
@@ -302,8 +302,7 @@ export async function fetchReportData(
 
   // Tag breakdown: sum expense amounts per tag (excluding settlements).
   const tagMap = new Map<string, TagStat>();
-  for (const e of (expensesRes.data ?? []) as unknown as ExpenseRow[]) {
-    const row = e;
+  for (const row of spendExpenseRows) {
     const amt = Number(row.amount);
     const etags = row.expense_tags ?? [];
     if (etags.length === 0) {
