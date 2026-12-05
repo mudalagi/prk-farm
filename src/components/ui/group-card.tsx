@@ -79,7 +79,7 @@ export function GroupCard({
           {tag ?? "active"}
         </span>
         {updatedLabel && (
-          <span style={{ fontSize: 10, color: "var(--ink-3)", fontFamily: "var(--font-mono)" }}>{updatedLabel}</span>
+          <span style={{ fontSize: 11, color: "var(--ink-3)", fontFamily: "var(--font-mono)" }}>{updatedLabel}</span>
         )}
       </div>
       <div style={{ position: "relative" }}>
@@ -127,7 +127,7 @@ export function GroupCard({
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                fontSize: 10,
+                fontSize: 11,
                 color: "var(--ink-3)",
                 fontWeight: 500,
               }}

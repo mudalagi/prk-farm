@@ -118,7 +118,7 @@ export function Sidebar({
               >
                 {tenantName}
               </span>
-              <span style={{ display: "block", fontSize: 10, color: "var(--ink-3)", fontFamily: "var(--font-mono)" }}>
+              <span style={{ display: "block", fontSize: 11, color: "var(--ink-3)", fontFamily: "var(--font-mono)" }}>
                 {tenantMemberCount} {tenantMemberCount === 1 ? "member" : "members"}
               </span>
             </span>
@@ -266,7 +266,7 @@ export function Sidebar({
           >
             {userName}
           </div>
-          <div style={{ fontSize: 10, color: "var(--ink-3)", fontFamily: "var(--font-mono)", textTransform: "uppercase", letterSpacing: "0.08em" }}>
+          <div style={{ fontSize: 11, color: "var(--ink-3)", fontFamily: "var(--font-mono)", textTransform: "uppercase", letterSpacing: "0.08em" }}>
             {userRoleLabel}
           </div>
         </div>

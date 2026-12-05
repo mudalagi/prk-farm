@@ -120,7 +120,7 @@ export function AdminShell({ tenantName, members, pendingInvites, currentUserId 
                 <span
                   className="mono"
                   style={{
-                    fontSize: 10,
+                    fontSize: 11,
                     padding: "1px 6px",
                     borderRadius: 4,
                     background: t.hi ? "var(--accent)" : "var(--rule)",

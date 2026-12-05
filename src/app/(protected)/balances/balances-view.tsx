@@ -243,7 +243,7 @@ export function BalancesView({ tenantName, net, settlements, ledger, rawLedger, 
                     padding: "3px 10px",
                     borderRadius: 999,
                     border: "none",
-                    fontSize: 10,
+                    fontSize: 11,
                     fontFamily: "var(--font-mono)",
                     textTransform: "uppercase",
                     letterSpacing: "0.08em",
@@ -371,7 +371,7 @@ function SettlementRow({
           <div
             className="mono"
             style={{
-              fontSize: 10,
+              fontSize: 11,
               color: "var(--ink-4)",
               textTransform: "uppercase",
               letterSpacing: "0.1em",
@@ -420,7 +420,7 @@ function LedgerHeader() {
         padding: "10px 18px",
         background: "var(--surface-2)",
         borderBottom: "1px solid var(--rule)",
-        fontSize: 10,
+        fontSize: 11,
         color: "var(--ink-3)",
         fontFamily: "var(--font-mono)",
         textTransform: "uppercase",

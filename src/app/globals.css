@@ -16,9 +16,11 @@
 
   /* Neutrals — LIGHT (Paper + Ink) */
   --ink:        #2C2C2A;                 /* ink */
-  --ink-2:      oklch(0.45 0.004 95);
-  --ink-3:      oklch(0.62 0.004 95);
-  --ink-4:      oklch(0.78 0.005 90);
+  /* Muted text meets WCAG AA (≥ 4.5:1) on the bg, card and surface-2
+     tokens: ink-3 5.2:1 and ink-4 4.7:1 on surface-2 (the darkest). */
+  --ink-2:      oklch(0.42 0.004 95);
+  --ink-3:      oklch(0.48 0.004 95);
+  --ink-4:      oklch(0.50 0.005 90);
   --rule:       oklch(0.88 0.007 90);
   --rule-2:     oklch(0.92 0.006 90);
   --bg:         #F1EFE8;                 /* paper */
@@ -49,9 +51,11 @@
 
 :root[data-theme="dark"] {
   --ink:       #F1EFE8;                  /* paper */
+  /* ≥ 4.5:1 on the bg, card and surface-2 tokens: ink-3 5.4:1 and
+     ink-4 4.7:1 on surface-2 (the lightest). */
   --ink-2:     oklch(0.84 0.008 90);
-  --ink-3:     oklch(0.66 0.008 90);
-  --ink-4:     oklch(0.48 0.008 90);
+  --ink-3:     oklch(0.72 0.008 90);
+  --ink-4:     oklch(0.68 0.008 90);
   --rule:      oklch(0.30 0.006 90);
   --rule-2:    oklch(0.24 0.004 90);
   --bg:        #1B1B1A;                  /* deeper than ink for true page bg */
@@ -185,7 +189,7 @@ body::before {
 
 .eyebrow {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -439,7 +443,7 @@ input[type=range].bright::-webkit-slider-thumb:active { cursor: grabbing; transf
 
 .section-label {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.12em;
   text-transform: uppercase;

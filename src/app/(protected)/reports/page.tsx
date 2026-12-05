@@ -231,7 +231,7 @@ export default async function ReportsPage({
                             className="mono"
                             style={{
                               marginLeft: 6,
-                              fontSize: 10,
+                              fontSize: 11,
                               color: "var(--ink-3)",
                               letterSpacing: "0.08em",
                               textTransform: "uppercase",

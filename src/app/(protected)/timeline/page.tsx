@@ -236,7 +236,7 @@ export default async function TimelinePage() {
                               >
                                 {formatInr(Number(e.amount))}
                               </div>
-                              <div className="mono" style={{ fontSize: 10, color: "var(--ink-3)" }}>
+                              <div className="mono" style={{ fontSize: 11, color: "var(--ink-3)" }}>
                                 running · {formatInr(running.get(e.id) ?? 0)}
                               </div>
                             </div>

@@ -158,7 +158,7 @@ function MemberRow({
               <span
                 className="mono"
                 style={{
-                  fontSize: 9,
+                  fontSize: 11,
                   padding: "1px 6px",
                   borderRadius: 4,
                   background: "var(--accent-wash)",

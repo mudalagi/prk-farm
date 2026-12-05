@@ -114,7 +114,7 @@ export default async function PlatformHomePage() {
             padding: "10px 18px",
             background: "var(--surface-2)",
             borderBottom: "1px solid var(--rule)",
-            fontSize: 10,
+            fontSize: 11,
             color: "var(--ink-3)",
             fontFamily: "var(--font-mono)",
             textTransform: "uppercase",
@@ -173,7 +173,7 @@ export default async function PlatformHomePage() {
                   {d && (
                     <div
                       style={{
-                        fontSize: 10,
+                        fontSize: 11,
                         color: d.verified_at ? "var(--pos)" : "var(--ink-4)",
                         marginTop: 2,
                       }}

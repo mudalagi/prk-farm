@@ -75,7 +75,7 @@ function NavTab({ tab, pathname, disabled = false }: { tab: Tab; pathname: strin
         style={{ ...tabStyle, color: "var(--ink-4)", opacity: 0.5 }}
       >
         <tab.Icon size={20} />
-        <span style={{ fontSize: 10, fontWeight: 500 }}>{tab.label}</span>
+        <span style={{ fontSize: 11, fontWeight: 500 }}>{tab.label}</span>
       </span>
     );
   }
@@ -86,7 +86,7 @@ function NavTab({ tab, pathname, disabled = false }: { tab: Tab; pathname: strin
       style={{ ...tabStyle, color: active ? "var(--ink)" : "var(--ink-4)" }}
     >
       <tab.Icon size={20} />
-      <span style={{ fontSize: 10, fontWeight: 500 }}>{tab.label}</span>
+      <span style={{ fontSize: 11, fontWeight: 500 }}>{tab.label}</span>
     </Link>
   );
 }
@@ -113,7 +113,7 @@ function LogExpenseTab({ locked, href }: { locked: boolean; href: string }) {
       <span style={circle}>
         <I.plus size={20} />
       </span>
-      <span style={{ fontSize: 10, fontWeight: 500 }} aria-hidden>
+      <span style={{ fontSize: 11, fontWeight: 500 }} aria-hidden>
         Log
       </span>
     </>

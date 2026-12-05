@@ -251,7 +251,7 @@ function ExpensesTab({ expenses, groupId }: { expenses: TabExpense[]; groupId: s
                 color: "#000",
                 borderRadius: 999,
                 padding: "1px 6px",
-                fontSize: 10,
+                fontSize: 11,
                 fontWeight: 700,
                 lineHeight: 1.4,
               }}>
@@ -482,7 +482,7 @@ function ExpensesTab({ expenses, groupId }: { expenses: TabExpense[]; groupId: s
             >
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <span className="eyebrow">Where the money went</span>
-                <span className="mono" style={{ fontSize: 10, color: "var(--ink-4)" }}>
+                <span className="mono" style={{ fontSize: 11, color: "var(--ink-4)" }}>
                   {tagStats.length} {tagStats.length === 1 ? "category" : "categories"}
                 </span>
               </div>
@@ -550,7 +550,7 @@ function ExpensesTab({ expenses, groupId }: { expenses: TabExpense[]; groupId: s
                     {e.is_settlement && (
                       <span style={{
                         flexShrink: 0,
-                        fontSize: 9,
+                        fontSize: 11,
                         fontFamily: "var(--font-mono)",
                         letterSpacing: "0.08em",
                         textTransform: "uppercase",
@@ -592,7 +592,7 @@ function ExpensesTab({ expenses, groupId }: { expenses: TabExpense[]; groupId: s
                             background: t.color + "22",
                             border: `1px solid ${t.color}55`,
                             color: t.color,
-                            fontSize: 10.5,
+                            fontSize: 11,
                             fontWeight: 500,
                             letterSpacing: "-0.01em",
                           }}
@@ -698,7 +698,7 @@ function MembersTab({
             <div style={{ fontSize: 14, fontWeight: 500, color: "var(--ink)" }}>
               {m.name}
               {m.id === currentUserId && (
-                <span className="badge badge-muted" style={{ marginLeft: 8, fontSize: 9 }}>
+                <span className="badge badge-muted" style={{ marginLeft: 8, fontSize: 11 }}>
                   YOU
                 </span>
               )}
@@ -810,7 +810,7 @@ function BalancesTab({
                   padding: "3px 10px",
                   borderRadius: 999,
                   border: "none",
-                  fontSize: 10,
+                  fontSize: 11,
                   fontFamily: "var(--font-mono)",
                   textTransform: "uppercase",
                   letterSpacing: "0.08em",
@@ -872,7 +872,7 @@ function BalancesTab({
                 <span style={{ fontSize: 13, color: "var(--ink-2)" }}>{firstName(from.name)}</span>
                 <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 4, color: "var(--ink-4)" }}>
                   <div style={{ flex: 1, height: 1, background: "var(--rule)" }} />
-                  <span className="mono" style={{ fontSize: 10, textTransform: "uppercase", letterSpacing: "0.1em" }}>
+                  <span className="mono" style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.1em" }}>
                     pays
                   </span>
                   <div style={{ flex: 1, height: 1, background: "var(--rule)" }} />

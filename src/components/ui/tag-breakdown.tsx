@@ -61,7 +61,7 @@ export function TagBreakdown({ stats, grandTotal }: Props) {
               </span>
               <span
                 className="mono"
-                style={{ fontSize: 10, color: "var(--ink-4)", flexShrink: 0 }}
+                style={{ fontSize: 11, color: "var(--ink-4)", flexShrink: 0 }}
               >
                 {tag.count}
               </span>
@@ -98,7 +98,7 @@ export function TagBreakdown({ stats, grandTotal }: Props) {
               </span>
               <span
                 className="mono"
-                style={{ fontSize: 10, color: "var(--ink-4)", marginLeft: 4 }}
+                style={{ fontSize: 11, color: "var(--ink-4)", marginLeft: 4 }}
               >
                 {Math.round(pct)}%
               </span>

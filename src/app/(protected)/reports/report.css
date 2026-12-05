@@ -555,7 +555,7 @@
   flex-shrink: 0;
 }
 .sheet .tb-uncategorized { color: var(--ink-3); font-style: italic; }
-.sheet .tb-count { font-size: 10px; color: var(--ink-4); }
+.sheet .tb-count { font-size: 11px; color: var(--ink-4); }
 .sheet .tb-track {
   height: 6px;
   border-radius: 999px;
@@ -577,7 +577,7 @@
   justify-content: flex-end;
   gap: 5px;
 }
-.sheet .tb-pct { font-size: 10px; color: var(--ink-4); }
+.sheet .tb-pct { font-size: 11px; color: var(--ink-4); }
 
 @page { size: A4; margin: 0; }
 
@@ -587,9 +587,9 @@
   :root,
   :root[data-theme="dark"] {
     --ink:       #2C2C2A;
-    --ink-2:     oklch(0.45 0.004 95);
-    --ink-3:     oklch(0.62 0.004 95);
-    --ink-4:     oklch(0.78 0.005 90);
+    --ink-2:     oklch(0.42 0.004 95);
+    --ink-3:     oklch(0.48 0.004 95);
+    --ink-4:     oklch(0.50 0.005 90);
     --rule:      oklch(0.88 0.007 90);
     --rule-2:    oklch(0.92 0.006 90);
     --bg:        #FFFFFF;
