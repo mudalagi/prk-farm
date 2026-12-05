@@ -291,7 +291,18 @@ export default async function DashboardPage() {
               <div className="eyebrow" style={{ marginBottom: 6 }}>
                 {today} · {tenant?.name ?? "Farm"}
               </div>
-              <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
+              {/* The page title (h1); styled exactly as before. */}
+              <h1
+                style={{
+                  display: "flex",
+                  alignItems: "baseline",
+                  gap: 8,
+                  flexWrap: "wrap",
+                  margin: 0,
+                  fontSize: "inherit",
+                  fontWeight: "normal",
+                }}
+              >
                 <span style={{ fontSize: "clamp(18px, 2.2vw, 20px)", fontWeight: 500, color: "var(--ink-2)" }}>
                   {greeting},
                 </span>
@@ -305,7 +316,7 @@ export default async function DashboardPage() {
                 >
                   <em>{first}</em>
                 </span>
-              </div>
+              </h1>
             </div>
             <div className="hidden md:flex" style={{ gap: 8 }}>
               <button
