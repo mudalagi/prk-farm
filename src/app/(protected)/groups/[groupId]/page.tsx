@@ -282,6 +282,12 @@ export default async function GroupDetailPage({ params }: { params: Promise<{ gr
             <Link href={`/groups/${groupId}/settle`} className="btn btn-ghost">
               <I.arrow size={14} /> Settle
             </Link>
+            <Link href={`/groups/${groupId}/activities/new`} className="btn btn-ghost">
+              <I.leaf size={14} /> Log activity
+            </Link>
+            <Link href={`/timeline?show=activities&group=${groupId}`} className="btn btn-ghost">
+              <I.list size={14} /> Farm log
+            </Link>
             {isTenantAdmin && <ImportExportButtons groupId={groupId} />}
 
             {/* Spacer */}

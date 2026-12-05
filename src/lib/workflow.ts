@@ -1,5 +1,5 @@
 // Group workflows: screens that act on one group (Add / Edit Expense,
-// Settle, Members, group Edit). The group comes from the URL
+// Log / Edit Activity, Settle, Members, group Edit). The group comes from the URL
 // (/groups/{id}/...). While one is open the user can't switch group from it:
 // no group pickers, no links to other groups, and the sidebar's Groups / Log
 // expense / tenant switcher are disabled (components/ui/*). Import and Export
@@ -7,7 +7,7 @@
 
 export const ACTIVE_GROUP_COOKIE = "active_group_id";
 
-const WORKFLOW_PATH = /^\/groups\/([^/]+)\/(expenses\/new|expenses\/[^/]+\/edit|settle|edit|members)\/?$/;
+const WORKFLOW_PATH = /^\/groups\/([^/]+)\/(expenses\/new|expenses\/[^/]+\/edit|activities\/new|activities\/[^/]+\/edit|settle|edit|members)\/?$/;
 const GROUP_PATH = /^\/groups\/([^/]+)(?:\/|$)/;
 
 /** The group id when `pathname` is a group workflow screen, else null. */

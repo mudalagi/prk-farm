@@ -38,7 +38,10 @@ export function GroupContextPanel({ group, pathname, isTenantAdmin, locked }: Pr
     // Hidden while a workflow form is open (item 9): you're already in one.
     ...(locked
       ? []
-      : [{ href: `${base}/expenses/new`, label: "Log expense", Icon: I.plus, active: false, accent: true }]),
+      : [
+          { href: `${base}/expenses/new`, label: "Log expense", Icon: I.plus, active: false, accent: true },
+          { href: `${base}/activities/new`, label: "Log activity", Icon: I.leaf, active: false },
+        ]),
     { href: `${base}/settle`, label: "Settle up", Icon: I.scale, active: pathname === `${base}/settle` },
     ...(isTenantAdmin
       ? [
