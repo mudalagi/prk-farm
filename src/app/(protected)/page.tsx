@@ -11,6 +11,7 @@ import { ReportsCtaCard } from "@/components/ui/reports-cta-card";
 import { I } from "@/components/ui/icons";
 import { firstName } from "@/lib/format";
 import { spendByGroup, spendRows } from "@/lib/spend";
+import { displayDescription, settlementNames } from "@/lib/settlement-label";
 
 function weekBuckets(rows: { date: string; amount: number }[]): { total: number; spark: number[] } {
   const today = new Date();
@@ -90,7 +91,7 @@ export default async function DashboardPage() {
     ? await Promise.all([
         supabase
           .from("expenses")
-          .select("id, group_id, description, amount, date, paid_by, profiles!expenses_paid_by_fkey(display_name), groups!inner(name)")
+          .select("id, group_id, description, amount, date, paid_by, is_settlement, profiles!expenses_paid_by_fkey(display_name), groups!inner(name)")
           .in("group_id", groupIds)
           .order("date", { ascending: false })
           .order("created_at", { ascending: false })
@@ -111,6 +112,7 @@ export default async function DashboardPage() {
     amount: number;
     date: string;
     paid_by: string;
+    is_settlement: boolean | null;
     profiles: { display_name: string } | null;
     groups: { name: string } | null;
   };
@@ -125,6 +127,13 @@ export default async function DashboardPage() {
   // Settlements are transfers, not spend (see lib/spend.ts).
   const week = weekBuckets(spendRows(groupExpenseTotals));
   const totalsByGroup = spendByGroup(groupExpenseTotals);
+
+  // Settlement rows store member ids; show names instead (lib/settlement-label).
+  const knownNames = new Map<string, string>();
+  for (const g of groups) {
+    for (const m of g.group_members ?? []) if (m.profiles) knownNames.set(m.profiles.id, m.profiles.display_name);
+  }
+  const names = await settlementNames(supabase, recentExpenses, knownNames);
 
   const myBalanceByGroup = new Map<string, number>();
   for (const b of balances) {
@@ -444,7 +453,7 @@ export default async function DashboardPage() {
                 <ExpenseRow
                   key={e.id}
                   href={`/groups/${e.group_id}`}
-                  description={e.description}
+                  description={displayDescription(e, (id) => names.get(id))}
                   amount={Number(e.amount)}
                   date={e.date}
                   paidById={e.paid_by}

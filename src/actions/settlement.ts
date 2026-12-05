@@ -6,6 +6,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getActiveTenantId } from "@/lib/tenant";
 import { canManageTenant } from "@/lib/platform";
 import { logAction } from "@/lib/audit";
+import { settlementDescription } from "@/lib/settlement-label";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -58,19 +59,15 @@ export async function recordSettlement(
   // bypasses RLS, so this is the only check.
   const { data: parties } = await admin
     .from("group_members")
-    .select("user_id, profiles(display_name)")
+    .select("user_id")
     .eq("group_id", groupId)
     .in("user_id", [fromId, toId]);
   if ((parties ?? []).length !== 2) {
     return { error: "Both members must belong to this group" };
   }
-  const nameOf = (id: string) =>
-    (parties ?? []).find((p) => p.user_id === id)?.profiles as unknown as
-      | { display_name?: string }
-      | null;
-  const description =
-    notes ||
-    `Settlement from ${nameOf(fromId)?.display_name ?? "member"} to ${nameOf(toId)?.display_name ?? "member"}`;
+  // Ids, not names: names are rendered at display time (lib/settlement-label)
+  // so they stay right after a rename, and match the existing rows.
+  const description = notes || settlementDescription(fromId, toId);
 
   // Insert settlement as an expense flagged is_settlement=true.
   const { data: expense, error: expErr } = await admin

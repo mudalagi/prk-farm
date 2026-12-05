@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getActiveTenantId } from "@/lib/tenant";
 import { totalSpent } from "@/lib/spend";
+import { displayDescription, settlementNames } from "@/lib/settlement-label";
 import * as XLSX from "xlsx";
 import PDFDocument from "pdfkit";
 
@@ -44,6 +45,8 @@ type ExportData = {
   members: Member[];
   tags: TagMeta[];
   expenses: Expense[];
+  /** Human-readable description (settlement ids → names). Not in the JSON export. */
+  labelOf: (e: Expense) => string;
 };
 
 // ---------------------------------------------------------------------------
@@ -137,12 +140,22 @@ async function fetchExportData(
       ? await supabase.from("tags").select("id, name, color").in("id", referencedTagIds)
       : { data: [] };
 
+  // Settlement rows store member ids; human-readable formats show names
+  // (lib/settlement-label). The JSON export keeps the stored text so a
+  // re-import round-trips exactly.
+  const names = await settlementNames(
+    supabase,
+    expenses,
+    new Map(members.map((m) => [m.id, m.display_name])),
+  );
+
   return {
     group: { id: group.id, name: group.name },
     tenantId,
     members,
     tags: (tagsRaw ?? []) as TagMeta[],
     expenses,
+    labelOf: (e) => displayDescription(e, (id) => names.get(id)),
   };
 }
 
@@ -154,7 +167,11 @@ function toJSON(data: ExportData): NextResponse {
   const payload = {
     version: 1,
     exported_at: new Date().toISOString(),
-    ...data,
+    group: data.group,
+    tenantId: data.tenantId,
+    members: data.members,
+    tags: data.tags,
+    expenses: data.expenses,
   };
   return new NextResponse(JSON.stringify(payload, null, 2), {
     headers: {
@@ -176,7 +193,7 @@ function toCSV(data: ExportData): NextResponse {
     ...expenses.map((e) => [
       e.id,
       e.date,
-      e.description,
+      data.labelOf(e),
       e.amount.toFixed(2),
       memberById.get(e.paid_by) ?? e.paid_by,
       e.tag_ids.map((tid) => tagById.get(tid) ?? tid).join("; "),
@@ -190,7 +207,7 @@ function toCSV(data: ExportData): NextResponse {
     ...expenses.flatMap((e) =>
       e.splits.map((s) => [
         e.id,
-        e.description,
+        data.labelOf(e),
         memberById.get(s.user_id) ?? s.user_id,
         s.share_pct.toFixed(2),
         s.share_amount.toFixed(2),
@@ -251,7 +268,7 @@ function toXLSX(data: ExportData): NextResponse {
     ...expenses.map((e) => [
       e.id,
       e.date,
-      e.description,
+      data.labelOf(e),
       e.amount,
       memberById.get(e.paid_by) ?? e.paid_by,
       e.tag_ids.map((tid) => tagById.get(tid) ?? tid).join(", "),
@@ -270,7 +287,7 @@ function toXLSX(data: ExportData): NextResponse {
     ...expenses.flatMap((e) =>
       e.splits.map((s) => [
         e.id,
-        e.description,
+        data.labelOf(e),
         memberById.get(s.user_id) ?? s.user_id,
         s.share_pct,
         s.share_amount,
@@ -396,7 +413,7 @@ async function toPDF(data: ExportData): Promise<NextResponse> {
 
     doc.fill("#cccccc").font("Helvetica").fontSize(8.5);
     doc.text(dateStr, COL.date, rowY, { width: 60 });
-    doc.text(e.description, COL.desc, rowY, { width: 220 });
+    doc.text(data.labelOf(e), COL.desc, rowY, { width: 220 });
     doc.text(amountStr, COL.amount, rowY, { width: 90, align: "right" });
     doc.text(paidByName, COL.paid, rowY, { width: 90 });
 

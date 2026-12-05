@@ -11,6 +11,7 @@ import { formatInr, formatInrSigned, formatUpdatedAt } from "@/lib/format";
 import { ImportExportButtons } from "@/components/import-export-buttons";
 import { simplifyTransfers } from "@/lib/simplify-transfers";
 import { totalSpent } from "@/lib/spend";
+import { displayDescription, settlementNames } from "@/lib/settlement-label";
 
 type BalanceRow = { group_id: string; creditor_id: string; debtor_id: string; net_amount: number };
 
@@ -105,9 +106,16 @@ export default async function GroupDetailPage({ params }: { params: Promise<{ gr
       net_in_group: Math.round(netById.get(m.profiles!.id) ?? 0),
     }));
 
+  // Settlement rows store member ids; show names instead (lib/settlement-label).
+  const names = await settlementNames(
+    supabase,
+    rawExpenses,
+    new Map(members.map((m) => [m.id, m.name])),
+  );
+
   const expenses: TabExpense[] = rawExpenses.map((e) => ({
     id: e.id,
-    description: e.description,
+    description: displayDescription(e, (id) => names.get(id)),
     date: e.date,
     amount: Number(e.amount),
     paid_by: e.paid_by,

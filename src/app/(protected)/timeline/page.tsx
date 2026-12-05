@@ -5,6 +5,7 @@ import { ViewTransition } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { formatInr } from "@/lib/format";
 import { isSpend, totalSpent } from "@/lib/spend";
+import { displayDescription, settlementNames } from "@/lib/settlement-label";
 import { fromPaise, toPaise } from "@/lib/money";
 
 type ExpenseRow = {
@@ -42,6 +43,8 @@ export default async function TimelinePage() {
     : { data: [] as ExpenseRow[] };
 
   const rows = (expensesRes.data ?? []) as unknown as ExpenseRow[];
+  // Settlement rows store member ids; show names instead (lib/settlement-label).
+  const names = await settlementNames(supabase, rows);
 
   // Running total of spend by chronological order (oldest → newest).
   // Settlements are listed but don't add to it (see lib/spend.ts).
@@ -188,7 +191,7 @@ export default async function TimelinePage() {
                                   textOverflow: "ellipsis",
                                 }}
                               >
-                                {e.description}
+                                {displayDescription(e, (id) => names.get(id))}
                               </div>
                               <div style={{ fontSize: 11, color: "var(--ink-3)", marginTop: 2 }}>
                                 {payerName.split(" ")[0]} · {groupName}
