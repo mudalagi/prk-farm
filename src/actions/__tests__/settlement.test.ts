@@ -54,6 +54,8 @@ function buildChain(overrides: Partial<{ groupData: unknown; expenseData: unknow
 
 let userChain: Chain;
 let adminChain: Chain;
+// Rows returned by the group_members party check.
+let partyRows: { user_id: string; profiles: { display_name: string } }[];
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn(async () => ({ from: () => userChain })),
@@ -63,6 +65,13 @@ vi.mock("@/lib/supabase/admin", () => ({
     from: (table: string) => {
       if (table === "expenses")       return { ...adminChain, insert: vi.fn(() => ({ select: vi.fn(() => ({ single: vi.fn().mockResolvedValue({ data: { id: "exp-1" }, error: null }) })) })) };
       if (table === "expense_splits") return { insert: vi.fn().mockResolvedValue({ error: null }) };
+      if (table === "group_members") {
+        return {
+          select: vi.fn(() => ({
+            eq: vi.fn(() => ({ in: vi.fn().mockResolvedValue({ data: partyRows, error: null }) })),
+          })),
+        };
+      }
       return adminChain;
     },
   })),
@@ -92,6 +101,10 @@ beforeEach(() => {
   canManageTenantMock.mockResolvedValue(false);
   userChain = buildChain();
   adminChain = buildChain();
+  partyRows = [
+    { user_id: "user-a", profiles: { display_name: "A" } },
+    { user_id: "user-b", profiles: { display_name: "B" } },
+  ];
 });
 
 describe("recordSettlement", () => {
@@ -138,6 +151,18 @@ describe("recordSettlement", () => {
     await expect(
       recordSettlement(undefined, makeFormData(VALID)),
     ).rejects.toThrow("NEXT_REDIRECT:/groups/grp-1");
+  });
+
+  it("returns error when a party is not a member of the group", async () => {
+    partyRows = [{ user_id: "user-a", profiles: { display_name: "A" } }];
+    const result = await recordSettlement(undefined, makeFormData(VALID));
+    expect(result).toEqual({ error: "Both members must belong to this group" });
+  });
+
+  it("does not crash when the notes field is absent", async () => {
+    const fd = makeFormData(VALID);
+    fd.delete("notes");
+    await expect(recordSettlement(undefined, fd)).rejects.toThrow("NEXT_REDIRECT:/groups/grp-1");
   });
 
   it("redirects to the group page on success", async () => {

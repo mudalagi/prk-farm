@@ -183,13 +183,32 @@ describe("deleteTagAction", () => {
     expect(await deleteTagAction("tag-1")).toEqual({ error: "No active tenant" });
   });
 
-  it("returns empty object on success", async () => {
-    userTable = buildTable({ deleteError: null }) as ReturnType<typeof buildTable>;
+  it("returns empty object when the creator deletes", async () => {
+    adminTable = buildTable({ deleteError: null }) as ReturnType<typeof buildTable>;
     expect(await deleteTagAction("tag-1")).toEqual({});
   });
 
+  it("lets an admin delete someone else's tag", async () => {
+    getCurrentUserMock.mockResolvedValue({ id: "admin-user" });
+    canManageTenantMock.mockResolvedValue(true);
+    adminTable = buildTable({ deleteError: null }) as ReturnType<typeof buildTable>;
+    expect(await deleteTagAction("tag-1")).toEqual({});
+  });
+
+  it("rejects a non-creator non-admin", async () => {
+    getCurrentUserMock.mockResolvedValue({ id: "someone-else" });
+    expect(await deleteTagAction("tag-1")).toEqual({
+      error: "Only the tag creator or an admin can delete this tag",
+    });
+  });
+
+  it("returns error when the tag isn't in this tenant", async () => {
+    userTable = buildTable({}) as ReturnType<typeof buildTable>;
+    expect(await deleteTagAction("tag-1")).toEqual({ error: "Tag not found" });
+  });
+
   it("returns error when delete fails", async () => {
-    userTable = buildTable({ deleteError: { message: "FK violation" } }) as ReturnType<typeof buildTable>;
+    adminTable = buildTable({ deleteError: { message: "FK violation" } }) as ReturnType<typeof buildTable>;
     const result = await deleteTagAction("tag-1");
     expect(result).toEqual({ error: "FK violation" });
   });

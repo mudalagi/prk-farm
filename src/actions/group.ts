@@ -11,6 +11,50 @@ import { redirect } from "next/navigation";
 
 export type GroupActionResult = { error?: string } | void;
 
+type Allocation = { userId: string; pct: number };
+
+// Validates an ownership allocation list: well-formed, no duplicate users,
+// each share in (0, 100], total 100, and every user a member of the tenant.
+async function validateAllocations(
+  tenantId: string,
+  raw: unknown,
+): Promise<{ error: string } | { allocations: Allocation[] }> {
+  if (!Array.isArray(raw) || raw.length === 0) {
+    return { error: "At least one member is required" };
+  }
+  const allocations: Allocation[] = [];
+  for (const item of raw) {
+    const userId = (item as { userId?: unknown })?.userId;
+    const pct = Number((item as { pct?: unknown })?.pct);
+    if (typeof userId !== "string" || !userId) return { error: "Invalid member in allocation" };
+    if (!Number.isFinite(pct) || pct <= 0 || pct > 100) {
+      return { error: "Each ownership share must be between 0 and 100" };
+    }
+    allocations.push({ userId, pct });
+  }
+
+  const ids = allocations.map((a) => a.userId);
+  if (new Set(ids).size !== ids.length) return { error: "A member appears more than once" };
+
+  const total = allocations.reduce((sum, a) => sum + a.pct, 0);
+  if (Math.abs(total - 100) > 0.01) {
+    return { error: `Ownership must total 100%, got ${total}%` };
+  }
+
+  const admin = createAdminClient();
+  const { data: members, error } = await admin
+    .from("tenant_members")
+    .select("user_id")
+    .eq("tenant_id", tenantId)
+    .in("user_id", ids);
+  if (error) return { error: error.message };
+  if ((members ?? []).length !== ids.length) {
+    return { error: "Every member must belong to this tenant" };
+  }
+
+  return { allocations };
+}
+
 // Permission matrix (chukta):
 //   createGroup   — any tenant member
 //   updateGroup   — any tenant member (rename is low-stakes)
@@ -42,18 +86,23 @@ export async function createGroup(
   if (!name?.trim()) return { error: "Group name is required" };
 
   const membersJson = formData.get("members") as string;
-  let members: { userId: string; ownershipPct: number }[];
+  let parsed: unknown;
   try {
-    members = JSON.parse(membersJson);
+    parsed = JSON.parse(membersJson);
   } catch {
     return { error: "Invalid members data" };
   }
-  if (members.length === 0) return { error: "At least one member is required" };
-
-  const total = members.reduce((sum, m) => sum + m.ownershipPct, 0);
-  if (Math.abs(total - 100) > 0.01) {
-    return { error: `Ownership must total 100%, got ${total}%` };
-  }
+  const checked = await validateAllocations(
+    tenantId,
+    Array.isArray(parsed)
+      ? parsed.map((m: { userId?: unknown; ownershipPct?: unknown }) => ({
+          userId: m?.userId,
+          pct: m?.ownershipPct,
+        }))
+      : parsed,
+  );
+  if ("error" in checked) return { error: checked.error };
+  const members = checked.allocations;
 
   // Service-role writes so we don't depend on the (now always-false)
   // is_tenant_owner RLS branch. The membership check above is the gate.
@@ -68,10 +117,14 @@ export async function createGroup(
   const memberRows = members.map((m) => ({
     group_id: group.id,
     user_id: m.userId,
-    ownership_pct: m.ownershipPct,
+    ownership_pct: m.pct,
   }));
   const { error: membersError } = await admin.from("group_members").insert(memberRows);
-  if (membersError) return { error: membersError.message };
+  if (membersError) {
+    // Don't leave a memberless group behind.
+    await admin.from("groups").delete().eq("id", group.id);
+    return { error: membersError.message };
+  }
 
   await logAction({
     tenantId,
@@ -158,32 +211,35 @@ export async function setOwnership(
   const groupId = formData.get("groupId") as string;
   const allocationsJson = formData.get("allocations") as string;
 
-  let allocations: { userId: string; pct: number }[];
+  let parsed: unknown;
   try {
-    allocations = JSON.parse(allocationsJson);
+    parsed = JSON.parse(allocationsJson);
   } catch {
     return { error: "Invalid allocations data" };
   }
 
-  const total = allocations.reduce((sum, a) => sum + a.pct, 0);
-  if (Math.abs(total - 100) > 0.01) {
-    return { error: `Ownership must total 100%, got ${total}%` };
-  }
-
   const admin = createAdminClient();
-  const { error: deleteError } = await admin
-    .from("group_members")
-    .delete()
-    .eq("group_id", groupId);
-  if (deleteError) return { error: deleteError.message };
 
-  const rows = allocations.map((a) => ({
-    group_id: groupId,
-    user_id: a.userId,
-    ownership_pct: a.pct,
-  }));
-  const { error: insertError } = await admin.from("group_members").insert(rows);
-  if (insertError) return { error: insertError.message };
+  // The admin check above is for the active tenant; make sure the group is
+  // actually in it before writing with the service role.
+  const { data: group } = await admin
+    .from("groups")
+    .select("id")
+    .eq("id", groupId)
+    .eq("tenant_id", tenantId)
+    .maybeSingle();
+  if (!group) return { error: "Group not found or does not belong to this tenant." };
+
+  const checked = await validateAllocations(tenantId, parsed);
+  if ("error" in checked) return { error: checked.error };
+  const allocations = checked.allocations;
+
+  // Delete + insert in one transaction (see migration 012).
+  const { error: rpcError } = await admin.rpc("set_group_ownership", {
+    p_group_id: groupId,
+    p_allocations: allocations,
+  });
+  if (rpcError) return { error: rpcError.message };
 
   await logAction({
     tenantId,

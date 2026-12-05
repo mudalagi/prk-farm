@@ -53,16 +53,17 @@ on conflict (id) do nothing;
 -- Tenant (farm) + memberships
 -- ============================================================
 
-insert into public.tenants (id, name, created_by) values
+insert into public.tenants (id, name, slug, created_by) values
   (
     'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
     'Preview Farm',
+    'preview-farm',
     '11111111-1111-1111-1111-111111111111'
   )
 on conflict (id) do nothing;
 
 insert into public.tenant_members (tenant_id, user_id, role) values
-  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '11111111-1111-1111-1111-111111111111', 'owner'),
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '11111111-1111-1111-1111-111111111111', 'admin'),
   ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '22222222-2222-2222-2222-222222222222', 'member'),
   ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '33333333-3333-3333-3333-333333333333', 'member')
 on conflict do nothing;

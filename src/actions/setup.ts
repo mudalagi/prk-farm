@@ -22,13 +22,12 @@ export async function setupAdmin(
   if (!password || password.length < 6) return { error: "Password must be at least 6 characters" };
   if (!farmName?.trim()) return { error: "Farm name is required" };
 
-  // Check if any users already exist — setup is one-time only
+  // Setup is one-time only. A plain count on `profiles` doesn't work here:
+  // the visitor is anonymous, RLS hides every row, and the count is always 0.
+  // has_any_user() is SECURITY DEFINER. Fail closed if the RPC errors.
   const supabase = await createClient();
-  const { count } = await supabase
-    .from("profiles")
-    .select("id", { count: "exact", head: true });
-
-  if (count && count > 0) {
+  const { data: hasUsers, error: probeError } = await supabase.rpc("has_any_user");
+  if (probeError || hasUsers !== false) {
     return { error: "Setup has already been completed" };
   }
 
@@ -49,8 +48,9 @@ export async function setupAdmin(
 
   const userId = newUser.user.id;
 
-  // Ensure profile exists
-  await supabase.from("profiles").upsert({
+  // handle_new_user normally creates the profile; this is a backstop. Uses the
+  // service role because the anonymous client has no insert rights on profiles.
+  await admin.from("profiles").upsert({
     id: userId,
     display_name: name.trim(),
     email: email.trim(),

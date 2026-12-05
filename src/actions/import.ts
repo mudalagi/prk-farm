@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUser } from "@/lib/auth";
 import { getActiveTenantId } from "@/lib/tenant";
+import { canManageTenant } from "@/lib/platform";
+import { logAction } from "@/lib/audit";
 import { revalidatePath } from "next/cache";
 
 type ImportSplit = {
@@ -21,6 +23,7 @@ type ImportExpense = {
   created_by: string;
   created_at: string;
   updated_at: string | null;
+  is_settlement?: boolean;
   splits: ImportSplit[];
   tag_ids: string[];
 };
@@ -43,6 +46,48 @@ export type ImportResult =
   | { imported: number; skipped: number; errors: string[] }
   | { error: string };
 
+const MAX_EXPENSES = 5000;
+const MAX_TAGS = 200;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const COLOR_RE = /^#[0-9a-f]{6}$/i;
+
+// Returns a reason the row can't be imported, or null if it's valid.
+// Every user referenced must be a current member of the target group, and
+// the splits must account for the full amount.
+function validateExpense(e: ImportExpense, memberIds: Set<string>): string | null {
+  if (!e || typeof e !== "object") return "malformed row";
+  if (typeof e.id !== "string" || !UUID_RE.test(e.id)) return "invalid id";
+  if (typeof e.description !== "string" || !e.description.trim()) return "missing description";
+  if (e.description.length > 500) return "description too long";
+  const amount = Number(e.amount);
+  if (!Number.isFinite(amount) || amount <= 0) return "amount must be positive";
+  if (typeof e.date !== "string" || !DATE_RE.test(e.date)) return "invalid date";
+  if (!memberIds.has(e.paid_by)) return "payer is not a member of this group";
+  if (!Array.isArray(e.splits) || e.splits.length === 0) return "no splits";
+
+  const splitUsers = new Set<string>();
+  let amountSum = 0;
+  for (const s of e.splits) {
+    if (!memberIds.has(s?.user_id)) return "split user is not a member of this group";
+    if (splitUsers.has(s.user_id)) return "duplicate split user";
+    splitUsers.add(s.user_id);
+    const pct = Number(s.share_pct);
+    const shareAmount = Number(s.share_amount);
+    if (!Number.isFinite(pct) || pct < 0 || pct > 100) return "invalid split percentage";
+    if (!Number.isFinite(shareAmount) || shareAmount < 0) return "invalid split amount";
+    amountSum += shareAmount;
+  }
+  // Allow a few paise of rounding drift per split.
+  if (Math.abs(amountSum - amount) > 0.01 * e.splits.length) {
+    return "splits don't add up to the amount";
+  }
+  if (e.tag_ids !== undefined && !Array.isArray(e.tag_ids)) return "invalid tags";
+  return null;
+}
+
+// Admin-only: rows are written with the service role, so every field the
+// payload controls is validated here first.
 export async function importExpenses(
   groupId: string,
   payload: ImportPayload
@@ -53,39 +98,52 @@ export async function importExpenses(
   const tenantId = await getActiveTenantId();
   if (!tenantId) return { error: "No active tenant" };
 
-  if (payload.version !== 1) return { error: `Unsupported file version: ${payload.version}` };
+  if (!(await canManageTenant(tenantId))) {
+    return { error: "Only a tenant admin can import expenses." };
+  }
+
+  if (!payload || payload.version !== 1) {
+    return { error: `Unsupported file version: ${payload?.version}` };
+  }
   if (!Array.isArray(payload.expenses)) return { error: "Invalid file: missing expenses array" };
+  if (payload.expenses.length > MAX_EXPENSES) {
+    return { error: `Too many expenses in one file (max ${MAX_EXPENSES})` };
+  }
+  const payloadTags = Array.isArray(payload.tags) ? payload.tags : [];
+  if (payloadTags.length > MAX_TAGS) return { error: `Too many tags in one file (max ${MAX_TAGS})` };
 
   const supabase = await createClient();
   const admin = createAdminClient();
 
-  // Verify group belongs to this tenant.
-  const { data: group } = await supabase
+  // Verify group belongs to this tenant. Service role: platform admins pass
+  // canManageTenant without being tenant members.
+  const { data: group } = await admin
     .from("groups")
     .select("id")
     .eq("id", groupId)
     .eq("tenant_id", tenantId)
-    .single();
+    .maybeSingle();
   if (!group) return { error: "Group not found or does not belong to this tenant" };
 
-  // Verify user is a tenant member.
-  const { data: membership } = await supabase
-    .from("tenant_members")
-    .select("role")
-    .eq("tenant_id", tenantId)
-    .eq("user_id", user.id)
-    .single();
-  if (!membership) return { error: "You are not a member of this tenant" };
+  const { data: memberRows } = await admin
+    .from("group_members")
+    .select("user_id")
+    .eq("group_id", groupId);
+  const memberIds = new Set((memberRows ?? []).map((m) => m.user_id as string));
 
   // Resolve tags: match by name (case-insensitive), create if missing.
   // Build old-ID → new-ID map for expense_tags reconstruction.
   const tagIdMap = new Map<string, string>();
-  for (const tag of payload.tags ?? []) {
-    const { data: existing } = await supabase
+  for (const tag of payloadTags) {
+    const name = typeof tag?.name === "string" ? tag.name.trim() : "";
+    if (!name || name.length > 32) continue;
+    const color = typeof tag.color === "string" && COLOR_RE.test(tag.color) ? tag.color : "#8899aa";
+
+    const { data: existing } = await admin
       .from("tags")
       .select("id")
       .eq("tenant_id", tenantId)
-      .ilike("name", tag.name)
+      .ilike("name", name)
       .maybeSingle();
 
     if (existing) {
@@ -93,7 +151,7 @@ export async function importExpenses(
     } else {
       const { data: created } = await admin
         .from("tags")
-        .insert({ tenant_id: tenantId, name: tag.name, color: tag.color, created_by: user.id })
+        .insert({ tenant_id: tenantId, name, color, created_by: user.id })
         .select("id")
         .single();
       if (created) tagIdMap.set(tag.id, created.id);
@@ -112,58 +170,80 @@ export async function importExpenses(
   const errors: string[] = [];
 
   for (const expense of payload.expenses) {
-    if (existingIds.has(expense.id)) {
+    if (existingIds.has(expense?.id)) {
       skipped++;
       continue;
     }
 
+    const label = typeof expense?.description === "string" ? expense.description : "(untitled)";
+    const invalid = validateExpense(expense, memberIds);
+    if (invalid) {
+      errors.push(`"${label}": ${invalid}`);
+      continue;
+    }
+
     // Insert expense preserving original ID so re-imports stay idempotent.
+    // created_by is the importer: the file's value is untrusted, and
+    // trusting it would let an import forge expenses in someone else's name.
     const { data: inserted, error: expenseError } = await admin
       .from("expenses")
       .insert({
         id: expense.id,
         group_id: groupId,
-        description: expense.description,
-        amount: expense.amount,
+        description: expense.description.trim(),
+        amount: Number(expense.amount),
         date: expense.date,
         paid_by: expense.paid_by,
-        created_by: expense.created_by,
-        created_at: expense.created_at,
-        updated_at: expense.updated_at,
+        created_by: user.id,
+        // Keep the original timestamp (timelines sort by it) when it parses.
+        ...(typeof expense.created_at === "string" && !Number.isNaN(Date.parse(expense.created_at))
+          ? { created_at: expense.created_at }
+          : {}),
+        is_settlement: expense.is_settlement === true,
       })
       .select("id")
       .single();
 
     if (expenseError || !inserted) {
-      errors.push(`"${expense.description}": ${expenseError?.message ?? "unknown error"}`);
+      errors.push(`"${label}": ${expenseError?.message ?? "unknown error"}`);
       continue;
     }
 
-    // Splits.
-    if (expense.splits.length > 0) {
-      const { error: splitsError } = await admin.from("expense_splits").insert(
-        expense.splits.map((s) => ({
-          expense_id: inserted.id,
-          user_id: s.user_id,
-          share_pct: s.share_pct,
-          share_amount: s.share_amount,
-        }))
-      );
-      if (splitsError) errors.push(`Splits for "${expense.description}": ${splitsError.message}`);
+    const { error: splitsError } = await admin.from("expense_splits").insert(
+      expense.splits.map((s) => ({
+        expense_id: inserted.id,
+        user_id: s.user_id,
+        share_pct: Number(s.share_pct),
+        share_amount: Number(s.share_amount),
+      }))
+    );
+    if (splitsError) {
+      // Roll back the expense so it doesn't drop silently out of balances.
+      await admin.from("expenses").delete().eq("id", inserted.id);
+      errors.push(`Splits for "${label}": ${splitsError.message}`);
+      continue;
     }
 
     // Tags — map old IDs to resolved IDs, skip any that couldn't be resolved.
-    const resolvedTagIds = expense.tag_ids
+    const resolvedTagIds = (expense.tag_ids ?? [])
       .map((tid) => tagIdMap.get(tid))
       .filter((id): id is string => Boolean(id));
     if (resolvedTagIds.length > 0) {
       await admin.from("expense_tags").insert(
-        resolvedTagIds.map((tid) => ({ expense_id: inserted.id, tag_id: tid }))
+        [...new Set(resolvedTagIds)].map((tid) => ({ expense_id: inserted.id, tag_id: tid }))
       );
     }
 
     imported++;
   }
+
+  await logAction({
+    tenantId,
+    action: "expenses.imported",
+    resourceType: "group",
+    resourceId: groupId,
+    metadata: { imported, skipped, failed: errors.length },
+  });
 
   revalidatePath(`/groups/${groupId}`);
   return { imported, skipped, errors };

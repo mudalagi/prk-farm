@@ -102,7 +102,23 @@ export async function deleteTagAction(tagId: string): Promise<{ error?: string }
   if (!tenantId) return { error: "No active tenant" };
 
   const supabase = await createClient();
-  const { error } = await supabase
+  const { data: existing } = await supabase
+    .from("tags")
+    .select("id, created_by")
+    .eq("id", tagId)
+    .eq("tenant_id", tenantId)
+    .single();
+  if (!existing) return { error: "Tag not found" };
+
+  const isAdmin = await canManageTenant(tenantId);
+  if (!isAdmin && existing.created_by !== user.id) {
+    return { error: "Only the tag creator or an admin can delete this tag" };
+  }
+
+  // Service role, mirroring updateTagAction: platform admins aren't tenant
+  // members, so RLS alone wouldn't let them delete.
+  const admin = createAdminClient();
+  const { error } = await admin
     .from("tags")
     .delete()
     .eq("id", tagId)

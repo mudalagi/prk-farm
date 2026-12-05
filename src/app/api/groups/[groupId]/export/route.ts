@@ -30,6 +30,7 @@ type Expense = {
   created_by: string;
   created_at: string;
   updated_at: string | null;
+  is_settlement: boolean;
   splits: Split[];
   tag_ids: string[];
 };
@@ -92,6 +93,7 @@ async function fetchExportData(
     created_by: string;
     created_at: string;
     updated_at: string | null;
+    is_settlement: boolean | null;
     expense_splits: { user_id: string; share_pct: number; share_amount: number }[];
     expense_tags: { tag_id: string }[];
   };
@@ -99,7 +101,7 @@ async function fetchExportData(
   let expensesQuery = supabase
     .from("expenses")
     .select(
-      "id, description, amount, date, paid_by, created_by, created_at, updated_at, expense_splits(user_id, share_pct, share_amount), expense_tags(tag_id)"
+      "id, description, amount, date, paid_by, created_by, created_at, updated_at, is_settlement, expense_splits(user_id, share_pct, share_amount), expense_tags(tag_id)"
     )
     .eq("group_id", groupId)
     .order("date", { ascending: false })
@@ -118,6 +120,7 @@ async function fetchExportData(
       created_by: e.created_by,
       created_at: e.created_at,
       updated_at: e.updated_at,
+      is_settlement: e.is_settlement === true,
       splits: (e.expense_splits ?? []).map((s) => ({
         user_id: s.user_id,
         share_pct: Number(s.share_pct),

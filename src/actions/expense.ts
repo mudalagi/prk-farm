@@ -32,15 +32,21 @@ export async function addExpense(
 
   const supabase = await createClient();
 
-  // Verify user is a group member
-  const { data: memberCheck } = await supabase
+  // Current ownership — used for the membership checks and the split snapshot.
+  const { data: members } = await supabase
     .from("group_members")
-    .select("user_id")
-    .eq("group_id", groupId)
-    .eq("user_id", user.id)
-    .single();
+    .select("user_id, ownership_pct")
+    .eq("group_id", groupId);
 
-  if (!memberCheck) return { error: "You are not a member of this group" };
+  if (!members || members.length === 0) {
+    return { error: "Group has no members" };
+  }
+  if (!members.some((m) => m.user_id === user.id)) {
+    return { error: "You are not a member of this group" };
+  }
+  if (!members.some((m) => m.user_id === paidBy)) {
+    return { error: "Payer must be a member of this group" };
+  }
 
   // Create the expense
   const { data: expense, error: expenseError } = await supabase
@@ -59,15 +65,6 @@ export async function addExpense(
   if (expenseError) return { error: expenseError.message };
 
   // Snapshot current ownership percentages into splits
-  const { data: members } = await supabase
-    .from("group_members")
-    .select("user_id, ownership_pct")
-    .eq("group_id", groupId);
-
-  if (!members || members.length === 0) {
-    return { error: "Group has no members" };
-  }
-
   const splits = members.map((m) => {
     const pct =
       splitMethod === "equal"
@@ -85,7 +82,11 @@ export async function addExpense(
     .from("expense_splits")
     .insert(splits);
 
-  if (splitsError) return { error: splitsError.message };
+  if (splitsError) {
+    // An expense with no splits silently drops out of balances — remove it.
+    await supabase.from("expenses").delete().eq("id", expense.id);
+    return { error: splitsError.message };
+  }
 
   // Attach tags if provided.
   const tagIds = formData.getAll("tagIds").map(String).filter(Boolean);
@@ -132,6 +133,7 @@ export async function editExpense(
   const amount = parseFloat(amountStr);
   if (!amount || amount <= 0) return { error: "Amount must be positive" };
   if (!date) return { error: "Date is required" };
+  if (!paidBy) return { error: "Paid by is required" };
 
   const supabase = await createClient();
 
@@ -141,6 +143,14 @@ export async function editExpense(
     .eq("id", expenseId)
     .single();
   if (!existing) return { error: "Expense not found" };
+
+  const { data: payer } = await supabase
+    .from("group_members")
+    .select("user_id")
+    .eq("group_id", existing.group_id)
+    .eq("user_id", paidBy)
+    .maybeSingle();
+  if (!payer) return { error: "Payer must be a member of this group" };
 
   const tenantId = (existing.groups as unknown as { tenant_id: string })?.tenant_id;
 
@@ -182,8 +192,19 @@ export async function editExpense(
     }
   }
 
-  // Replace tags: delete all existing, re-insert submitted set.
-  const tagIds = formData.getAll("tagIds").map(String).filter(Boolean);
+  // Replace tags: delete all existing, re-insert submitted set. The service
+  // role skips the expense_tags RLS tenant check, so filter to this tenant.
+  const submittedTagIds = formData.getAll("tagIds").map(String).filter(Boolean);
+  let tagIds = submittedTagIds;
+  if (submittedTagIds.length > 0) {
+    const { data: validTags } = await writer
+      .from("tags")
+      .select("id")
+      .eq("tenant_id", tenantId)
+      .in("id", submittedTagIds);
+    const validIds = new Set((validTags ?? []).map((t) => t.id as string));
+    tagIds = submittedTagIds.filter((id) => validIds.has(id));
+  }
   await writer.from("expense_tags").delete().eq("expense_id", expenseId);
   if (tagIds.length > 0) {
     await writer

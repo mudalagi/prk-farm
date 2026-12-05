@@ -11,6 +11,11 @@ export async function updateSession(request: NextRequest) {
   // Setting headers on the response only sends them back to the browser —
   // RSCs read request headers, not response headers.
   const requestHeaders = new Headers(request.headers);
+  // These headers are trusted downstream, so a client must never be able to
+  // supply them: strip any incoming copies before setting our own.
+  for (const name of ["x-tenant-id", "x-platform-host", "x-host", "x-pathname"]) {
+    requestHeaders.delete(name);
+  }
   requestHeaders.set("x-pathname", request.nextUrl.pathname);
 
   const host = normalizeHost(request.headers.get("host"));
