@@ -3,6 +3,7 @@ import { Geist, Geist_Mono, Instrument_Serif } from "next/font/google";
 import "./globals.css";
 import { PwaRegister } from "@/components/pwa-register";
 import { PwaInstallBanner } from "@/components/pwa-install-banner";
+import { TimezoneCookie } from "@/components/timezone-cookie";
 
 const geist = Geist({
   subsets: ["latin"],
@@ -90,6 +91,7 @@ export default function RootLayout({
       </head>
       <body className="min-h-full flex flex-col antialiased">
         <PwaRegister />
+        <TimezoneCookie />
         {children}
         <PwaInstallBanner />
       </body>

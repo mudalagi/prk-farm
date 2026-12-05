@@ -12,20 +12,21 @@ import { I } from "@/components/ui/icons";
 import { firstName } from "@/lib/format";
 import { spendByGroup, spendRows } from "@/lib/spend";
 import { byLatestActivity, latestActivityByGroup } from "@/lib/group-activity";
+import { lastNDays } from "@/lib/timezone";
+import { getViewerTimeZone } from "@/lib/timezone-server";
 import { displayDescription, settlementNames } from "@/lib/settlement-label";
 
-function weekBuckets(rows: { date: string; amount: number }[]): { total: number; spark: number[] } {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+// Per-day spend for the 7-day window (oldest → today) in the viewer's zone.
+// Expense dates are calendar dates, so compare them as YYYY-MM-DD strings.
+function weekBuckets(
+  rows: { date: string; amount: number }[],
+  window: { start: string; end: string },
+): { total: number; spark: number[] } {
   const days: number[] = new Array(7).fill(0);
   let total = 0;
-  const cutoff = new Date(today);
-  cutoff.setDate(cutoff.getDate() - 6);
   for (const r of rows) {
-    const d = new Date(r.date);
-    d.setHours(0, 0, 0, 0);
-    if (d < cutoff || d > today) continue;
-    const offset = Math.round((d.getTime() - cutoff.getTime()) / 86_400_000);
+    if (r.date < window.start || r.date > window.end) continue;
+    const offset = Math.round((Date.parse(r.date) - Date.parse(window.start)) / 86_400_000);
     if (offset < 0 || offset > 6) continue;
     const amt = Number(r.amount) || 0;
     days[offset] += amt;
@@ -51,6 +52,9 @@ export default async function DashboardPage() {
   const { user, tenantId } = await requireUserAndTenant();
 
   const supabase = await createClient();
+  // "Last 7 days" in the viewer's time zone, today inclusive.
+  const tz = await getViewerTimeZone();
+  const last7 = lastNDays(tz, 7);
 
   const [summaryRes, profileRes, tenantRes, groupsRes, pendingInvitesRes] = await Promise.all([
     supabase.rpc("tenant_summary", { p_tenant_id: tenantId, p_user_id: user.id }),
@@ -94,6 +98,8 @@ export default async function DashboardPage() {
           .from("expenses")
           .select("id, group_id, description, amount, date, paid_by, is_settlement, profiles!expenses_paid_by_fkey(display_name), groups!inner(name)")
           .in("group_id", groupIds)
+          .gte("date", last7.start)
+          .lte("date", last7.end)
           .order("date", { ascending: false })
           .order("created_at", { ascending: false })
           .limit(6),
@@ -137,7 +143,7 @@ export default async function DashboardPage() {
     updated_at: string;
   }[];
   // Settlements are transfers, not spend (see lib/spend.ts).
-  const week = weekBuckets(spendRows(groupExpenseTotals));
+  const week = weekBuckets(spendRows(groupExpenseTotals), last7);
   const totalsByGroup = spendByGroup(groupExpenseTotals);
   // "Updated" = latest expense / settlement / edit, not just the group row.
   const activityByGroup = latestActivityByGroup(groups, groupExpenseTotals);
@@ -456,10 +462,14 @@ export default async function DashboardPage() {
           {recentExpenses.length === 0 ? (
             <div className="card" style={{ padding: 32, textAlign: "center" }}>
               <div className="eyebrow" style={{ marginBottom: 6 }}>
-                No expenses yet
+                Nothing in the last 7 days
               </div>
               <p style={{ color: "var(--ink-3)", fontSize: 13, margin: 0 }}>
-                When someone logs one, it&rsquo;ll appear here.
+                Older entries are on the{" "}
+                <Link href="/timeline" style={{ color: "var(--ink)", textDecoration: "underline" }}>
+                  Timeline
+                </Link>
+                .
               </p>
             </div>
           ) : (
