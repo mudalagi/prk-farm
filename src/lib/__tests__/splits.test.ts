@@ -57,3 +57,19 @@ describe("simplifyTransfers in paise", () => {
     expect(t.reduce((s, x) => s + toPaise(x.amount), 0)).toBe(toPaise(20810.4));
   });
 });
+
+describe("inferSplitMethod", () => {
+  it("recognises equal, ownership and custom splits", async () => {
+    const { inferSplitMethod } = await import("../splits");
+    const owners = [
+      { user_id: "a", ownership_pct: 50 },
+      { user_id: "b", ownership_pct: 30 },
+      { user_id: "c", ownership_pct: 20 },
+    ];
+    expect(inferSplitMethod(computeSplits(100, owners, "equal"), owners)).toBe("equal");
+    expect(inferSplitMethod(computeSplits(100, owners, "ownership"), owners)).toBe("ownership");
+    expect(inferSplitMethod([{ user_id: "a", share_pct: 90 }, { user_id: "b", share_pct: 10 }], owners)).toBe("custom");
+    // A member who has since left the group → custom.
+    expect(inferSplitMethod([...computeSplits(100, owners, "ownership"), { user_id: "gone", share_pct: 0 }], owners)).toBe("custom");
+  });
+});

@@ -6,6 +6,8 @@ import { getCurrentUser } from "@/lib/auth";
 import { getActiveTenantId } from "@/lib/tenant";
 import { canManageTenant } from "@/lib/platform";
 import { logAction } from "@/lib/audit";
+import { toPaise } from "@/lib/money";
+import { validatePayers } from "@/lib/payers";
 import { revalidatePath } from "next/cache";
 
 type ImportSplit = {
@@ -24,6 +26,8 @@ type ImportExpense = {
   created_at: string;
   updated_at: string | null;
   is_settlement?: boolean;
+  /** Several payers with their own amounts (exports from migration 013 on). */
+  payers?: { user_id: string; amount: number }[];
   splits: ImportSplit[];
   tag_ids: string[];
 };
@@ -83,6 +87,14 @@ function validateExpense(e: ImportExpense, memberIds: Set<string>): string | nul
     return "splits don't add up to the amount";
   }
   if (e.tag_ids !== undefined && !Array.isArray(e.tag_ids)) return "invalid tags";
+  if (e.payers !== undefined) {
+    if (!Array.isArray(e.payers)) return "invalid payers";
+    if (e.payers.length > 1) {
+      const payers = e.payers.map((p) => ({ user_id: String(p?.user_id ?? ""), paidPaise: toPaise(p?.amount) }));
+      const problem = validatePayers(payers, toPaise(amount), memberIds);
+      if (problem) return problem.toLowerCase();
+    }
+  }
   return null;
 }
 
@@ -222,6 +234,18 @@ export async function importExpenses(
       await admin.from("expenses").delete().eq("id", inserted.id);
       errors.push(`Splits for "${label}": ${splitsError.message}`);
       continue;
+    }
+
+    // Several payers (validated above to sum to the amount).
+    if (expense.payers && expense.payers.length > 1) {
+      const { error: payersError } = await admin.from("expense_payers").insert(
+        expense.payers.map((p) => ({ expense_id: inserted.id, user_id: p.user_id, amount: Number(p.amount) })),
+      );
+      if (payersError) {
+        await admin.from("expenses").delete().eq("id", inserted.id);
+        errors.push(`Payers for "${label}": ${payersError.message}`);
+        continue;
+      }
     }
 
     // Tags — map old IDs to resolved IDs, skip any that couldn't be resolved.

@@ -4,7 +4,47 @@
 // live preview.
 import { allocatePaise, equalPercentages, fromPaise, toPaise, type Paise } from "@/lib/money";
 
-export type SplitMethod = "ownership" | "equal";
+export type SplitMethod = "ownership" | "equal" | "custom";
+
+export const SPLIT_METHODS: { id: SplitMethod; label: string; hint: string }[] = [
+  { id: "ownership", label: "By ownership %", hint: "Based on each member's stake" },
+  { id: "equal", label: "Split equally", hint: "Divide evenly among all" },
+  { id: "custom", label: "Custom amounts", hint: "Enter each member's share" },
+];
+
+/**
+ * Splits from explicit per-member amounts ("Custom amounts"), which must sum
+ * to the total. share_pct is derived (summing to exactly 100.00) so a later
+ * edit of the total can re-split proportionally.
+ */
+export function customSplits(
+  amountPaise: Paise,
+  entries: readonly { user_id: string; amountPaise: Paise }[],
+): { splits: ComputedSplit[] } | { error: string } {
+  const used = entries.filter((e) => e.amountPaise !== 0);
+  if (used.length === 0) return { error: "Enter at least one member's share" };
+  if (used.some((e) => !Number.isInteger(e.amountPaise) || e.amountPaise < 0)) {
+    return { error: "Shares can't be negative" };
+  }
+  const sum = used.reduce((a, e) => a + e.amountPaise, 0);
+  if (sum !== amountPaise) {
+    const diff = (amountPaise - sum) / 100;
+    return {
+      error:
+        diff > 0
+          ? `Shares are ₹${diff.toFixed(2)} short of the total`
+          : `Shares are ₹${(-diff).toFixed(2)} over the total`,
+    };
+  }
+  const basisPoints = allocatePaise(10_000, used.map((e) => e.amountPaise));
+  return {
+    splits: used.map((e, i) => ({
+      user_id: e.user_id,
+      share_pct: basisPoints[i] / 100,
+      share_amount: fromPaise(e.amountPaise),
+    })),
+  };
+}
 
 export type SplitMember = { user_id: string; ownership_pct: number | string };
 
@@ -17,7 +57,10 @@ export type ComputedSplit = {
 };
 
 /** Percentages for each member under `method`, summing to 100. */
-export function splitPercentages(members: readonly SplitMember[], method: SplitMethod): number[] {
+export function splitPercentages(
+  members: readonly SplitMember[],
+  method: Exclude<SplitMethod, "custom">,
+): number[] {
   if (method === "equal") return equalPercentages(members.length);
   return members.map((m) => Number(m.ownership_pct));
 }
@@ -36,11 +79,32 @@ export function splitByPercentages(
 export function computeSplits(
   amount: number | string,
   members: readonly SplitMember[],
-  method: SplitMethod,
+  method: Exclude<SplitMethod, "custom">,
 ): ComputedSplit[] {
   const pcts = splitPercentages(members, method);
   return splitByPercentages(
     toPaise(amount),
     members.map((m, i) => ({ user_id: m.user_id, share_pct: pcts[i] })),
   );
+}
+
+/**
+ * Which method an existing expense's stored splits correspond to, for the
+ * Edit form's initial selection: "equal" if they're the equal-split
+ * percentages over the current members, "ownership" if they match current
+ * ownership, otherwise "custom" (with the stored amounts).
+ */
+export function inferSplitMethod(
+  stored: readonly { user_id: string; share_pct: number | string }[],
+  members: readonly SplitMember[],
+): SplitMethod {
+  const byUser = new Map(stored.map((s) => [s.user_id, toPaise(s.share_pct)]));
+  const sameMembers =
+    byUser.size === members.length && members.every((m) => byUser.has(m.user_id));
+  if (!sameMembers) return "custom";
+  const equal = equalPercentages(members.length).map(toPaise).sort((a, b) => a - b);
+  const storedSorted = [...byUser.values()].sort((a, b) => a - b);
+  if (equal.every((v, i) => v === storedSorted[i])) return "equal";
+  if (members.every((m) => byUser.get(m.user_id) === toPaise(m.ownership_pct))) return "ownership";
+  return "custom";
 }

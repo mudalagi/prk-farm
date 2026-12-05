@@ -13,6 +13,7 @@ import { SETTLED_BELOW_PAISE, netPositionsPaise, simplifyTransfers } from "@/lib
 import { fromPaise, toPaise } from "@/lib/money";
 import { totalSpent } from "@/lib/spend";
 import { latestActivity } from "@/lib/group-activity";
+import { payerLabel } from "@/lib/payers";
 import { displayDescription, settlementNames } from "@/lib/settlement-label";
 import { getViewerTimeZone } from "@/lib/timezone-server";
 
@@ -33,7 +34,7 @@ export default async function GroupDetailPage({ params }: { params: Promise<{ gr
       .eq("group_id", groupId),
     supabase
       .from("expenses")
-      .select("id, description, date, amount, paid_by, created_by, created_at, updated_at, is_settlement, profiles!expenses_paid_by_fkey(display_name), expense_tags(tag_id, tags(id, name, color))")
+      .select("id, description, date, amount, paid_by, created_by, created_at, updated_at, is_settlement, profiles!expenses_paid_by_fkey(display_name), expense_payers(user_id), expense_tags(tag_id, tags(id, name, color))")
       .eq("group_id", groupId)
       .order("date", { ascending: false })
       .order("created_at", { ascending: false })
@@ -45,7 +46,7 @@ export default async function GroupDetailPage({ params }: { params: Promise<{ gr
         if (/is_settlement/.test(msg)) {
           const r2 = await supabase
             .from("expenses")
-            .select("id, description, date, amount, paid_by, created_by, created_at, updated_at, profiles!expenses_paid_by_fkey(display_name), expense_tags(tag_id, tags(id, name, color))")
+            .select("id, description, date, amount, paid_by, created_by, created_at, updated_at, profiles!expenses_paid_by_fkey(display_name), expense_payers(user_id), expense_tags(tag_id, tags(id, name, color))")
             .eq("group_id", groupId)
             .order("date", { ascending: false })
             .order("created_at", { ascending: false });
@@ -89,6 +90,7 @@ export default async function GroupDetailPage({ params }: { params: Promise<{ gr
     updated_at: string;
     is_settlement: boolean;
     profiles: { display_name: string } | null;
+    expense_payers: { user_id: string }[] | null;
     expense_tags: { tag_id: string; tags: { id: string; name: string; color: string } | null }[];
   };
   const rawExpenses = (expensesRes.data ?? []) as unknown as ExpenseRow[];
@@ -121,7 +123,7 @@ export default async function GroupDetailPage({ params }: { params: Promise<{ gr
     date: e.date,
     amount: Number(e.amount),
     paid_by: e.paid_by,
-    paid_by_name: e.profiles?.display_name ?? "Unknown",
+    paid_by_name: payerLabel(e.profiles?.display_name ?? "Unknown", e.expense_payers?.length ?? 0),
     is_settlement: e.is_settlement ?? false,
     can_edit: e.created_by === user.id || isTenantOwner,
     edit_href: `/groups/${groupId}/expenses/${e.id}/edit`,

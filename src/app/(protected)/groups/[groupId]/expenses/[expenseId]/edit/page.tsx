@@ -4,6 +4,10 @@ import { notFound } from "next/navigation";
 import { ViewTransition } from "react";
 import { EditExpenseForm } from "./edit-expense-form";
 import type { Tag } from "@/lib/types";
+import type { ExpenseEditorInitial } from "@/components/expense-editor";
+import { payersOf } from "@/lib/payers";
+import { fromPaise } from "@/lib/money";
+import { inferSplitMethod } from "@/lib/splits";
 
 export default async function EditExpensePage({
   params,
@@ -11,21 +15,27 @@ export default async function EditExpensePage({
   params: Promise<{ groupId: string; expenseId: string }>;
 }) {
   const { groupId, expenseId } = await params;
-  const { tenantId } = await requireUserAndTenant();
+  const { user, tenantId } = await requireUserAndTenant();
 
   const supabase = await createClient();
 
-  const [expenseRes, membersRes, tagsRes, expenseTagsRes] = await Promise.all([
-    supabase.from("expenses").select("*").eq("id", expenseId).single(),
+  const [expenseRes, membersRes, tagsRes, expenseTagsRes, splitsRes] = await Promise.all([
+    supabase
+      .from("expenses")
+      .select("id, group_id, description, amount, date, paid_by, expense_payers(user_id, amount)")
+      .eq("id", expenseId)
+      .eq("group_id", groupId)
+      .single(),
     supabase
       .from("group_members")
-      .select("user_id, profiles(display_name)")
+      .select("user_id, ownership_pct, profiles(display_name)")
       .eq("group_id", groupId),
     supabase.from("tags").select("*").eq("tenant_id", tenantId).order("name"),
     supabase
       .from("expense_tags")
       .select("tag_id")
       .eq("expense_id", expenseId),
+    supabase.from("expense_splits").select("user_id, share_pct, share_amount").eq("expense_id", expenseId),
   ]);
 
   if (!expenseRes.data) notFound();
@@ -36,7 +46,23 @@ export default async function EditExpensePage({
     displayName:
       (m.profiles as unknown as { display_name: string })?.display_name ??
       "Unknown",
+    ownershipPct: Number(m.ownership_pct),
   }));
+  const storedSplits = (splitsRes.data ?? []) as { user_id: string; share_pct: number; share_amount: number }[];
+  const payers = payersOf(expense as unknown as Parameters<typeof payersOf>[0]);
+  const initial: ExpenseEditorInitial = {
+    expenseId: expense.id,
+    description: expense.description,
+    amount: Number(expense.amount),
+    date: expense.date,
+    payers: payers.map((p) => ({ userId: p.user_id, amount: fromPaise(p.paidPaise) })),
+    splitMethod: inferSplitMethod(
+      storedSplits,
+      memberOptions.map((m) => ({ user_id: m.userId, ownership_pct: m.ownershipPct })),
+    ),
+    customSplits: storedSplits.map((sp) => ({ userId: sp.user_id, amount: Number(sp.share_amount) })),
+    tagIds: [],
+  };
 
   const tags = (tagsRes.data ?? []) as Tag[];
   const selectedTagIds = (expenseTagsRes.data ?? []).map((r) => r.tag_id);
@@ -50,12 +76,12 @@ export default async function EditExpensePage({
     <main className="mx-auto w-full max-w-[1120px] px-5 sm:px-8 py-8 sm:py-10">
       <h1 className="font-display text-2xl font-bold text-ink">Edit Expense</h1>
       <EditExpenseForm
-        expense={expense}
+        initial={{ ...initial, tagIds: selectedTagIds }}
         groupId={groupId}
         members={memberOptions}
+        currentUserId={user.id}
         tenantId={tenantId}
         availableTags={tags}
-        selectedTagIds={selectedTagIds}
       />
     </main>
     </ViewTransition>

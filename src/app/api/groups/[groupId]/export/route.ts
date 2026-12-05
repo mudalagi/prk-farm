@@ -25,6 +25,7 @@ type Member = {
 };
 
 type Split = { user_id: string; share_pct: number; share_amount: number };
+type PayerShare = { user_id: string; amount: number };
 
 type Expense = {
   id: string;
@@ -36,6 +37,8 @@ type Expense = {
   created_at: string;
   updated_at: string | null;
   is_settlement: boolean;
+  /** Present when several members paid (each with their own amount); empty = paid_by paid it all. */
+  payers: PayerShare[];
   splits: Split[];
   tag_ids: string[];
 };
@@ -101,6 +104,7 @@ async function fetchExportData(
     created_at: string;
     updated_at: string | null;
     is_settlement: boolean | null;
+    expense_payers: { user_id: string; amount: number }[] | null;
     expense_splits: { user_id: string; share_pct: number; share_amount: number }[];
     expense_tags: { tag_id: string }[];
   };
@@ -108,7 +112,7 @@ async function fetchExportData(
   let expensesQuery = supabase
     .from("expenses")
     .select(
-      "id, description, amount, date, paid_by, created_by, created_at, updated_at, is_settlement, expense_splits(user_id, share_pct, share_amount), expense_tags(tag_id)"
+      "id, description, amount, date, paid_by, created_by, created_at, updated_at, is_settlement, expense_payers(user_id, amount), expense_splits(user_id, share_pct, share_amount), expense_tags(tag_id)"
     )
     .eq("group_id", groupId)
     .order("date", { ascending: false })
@@ -128,6 +132,7 @@ async function fetchExportData(
       created_at: e.created_at,
       updated_at: e.updated_at,
       is_settlement: e.is_settlement === true,
+      payers: (e.expense_payers ?? []).map((p) => ({ user_id: p.user_id, amount: Number(p.amount) })),
       splits: (e.expense_splits ?? []).map((s) => ({
         user_id: s.user_id,
         share_pct: Number(s.share_pct),
@@ -166,6 +171,15 @@ async function fetchExportData(
 // Format generators
 // ---------------------------------------------------------------------------
 
+/** "Kiran" or, for several payers, "Kiran ₹30,000.00 + Pavan ₹30,000.00". */
+function paidByText(e: Expense, memberById: Map<string, string>): string {
+  const name = (id: string) => memberById.get(id) ?? id;
+  if (e.payers.length <= 1) return name(e.paid_by);
+  return e.payers
+    .map((p) => `${name(p.user_id)} ₹${p.amount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`)
+    .join(" + ");
+}
+
 function toJSON(data: ExportData): NextResponse {
   const payload = {
     version: 1,
@@ -198,7 +212,7 @@ function toCSV(data: ExportData): NextResponse {
       e.date,
       data.labelOf(e),
       e.amount.toFixed(2),
-      memberById.get(e.paid_by) ?? e.paid_by,
+      paidByText(e, memberById),
       e.tag_ids.map((tid) => tagById.get(tid) ?? tid).join("; "),
       e.created_at,
     ]),
@@ -273,7 +287,7 @@ function toXLSX(data: ExportData): NextResponse {
       e.date,
       data.labelOf(e),
       e.amount,
-      memberById.get(e.paid_by) ?? e.paid_by,
+      paidByText(e, memberById),
       e.tag_ids.map((tid) => tagById.get(tid) ?? tid).join(", "),
       e.created_at,
     ]),
@@ -412,7 +426,7 @@ async function toPDF(data: ExportData, tz: string): Promise<NextResponse> {
       doc.rect(44, rowY - 2, W + 8, 16).fill(bg);
     }
 
-    const paidByName = memberById.get(e.paid_by) ?? e.paid_by;
+    const paidByName = paidByText(e, memberById);
     const tagNames = e.tag_ids.map((tid) => tagById.get(tid) ?? "").filter(Boolean).join(", ");
     const amountStr = `₹${e.amount.toLocaleString("en-IN")}`;
     const dateStr = formatCalendarDate(e.date, { day: "2-digit", month: "short" });

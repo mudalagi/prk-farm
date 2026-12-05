@@ -2,7 +2,9 @@ import { requireUserAndTenant } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
 import { ViewTransition } from "react";
-import { ExpenseForm } from "./expense-form";
+import { ExpenseEditor } from "@/components/expense-editor";
+import { getViewerTimeZone } from "@/lib/timezone-server";
+import { ymdInTimeZone } from "@/lib/timezone";
 import type { Tag } from "@/lib/types";
 
 export default async function NewExpensePage({
@@ -19,7 +21,7 @@ export default async function NewExpensePage({
     supabase.from("groups").select("id, name").eq("id", groupId).single(),
     supabase
       .from("group_members")
-      .select("user_id, profiles(display_name)")
+      .select("user_id, ownership_pct, profiles(display_name)")
       .eq("group_id", groupId),
     supabase
       .from("tags")
@@ -36,7 +38,9 @@ export default async function NewExpensePage({
     displayName:
       (m.profiles as unknown as { display_name: string })?.display_name ??
       "Unknown",
+    ownershipPct: Number(m.ownership_pct),
   }));
+  const today = ymdInTimeZone(await getViewerTimeZone());
 
   const tags = (tagsRes.data ?? []) as Tag[];
 
@@ -49,12 +53,14 @@ export default async function NewExpensePage({
     <main className="mx-auto w-full max-w-[1120px] px-5 sm:px-8 py-8 sm:py-10">
       <h1 className="font-display text-2xl font-bold text-ink">Add Expense</h1>
       <p className="mt-1 text-sm text-ink-muted">to {group.name}</p>
-      <ExpenseForm
+      <ExpenseEditor
+        mode="add"
         groupId={groupId}
         members={memberOptions}
         currentUserId={user.id}
         tenantId={tenantId}
         availableTags={tags}
+        today={today}
       />
     </main>
     </ViewTransition>

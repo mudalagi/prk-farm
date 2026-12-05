@@ -5,12 +5,120 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getCurrentUser } from "@/lib/auth";
 import { canManageTenant } from "@/lib/platform";
 import { logAction } from "@/lib/audit";
-import { computeSplits, splitByPercentages } from "@/lib/splits";
-import { toPaise } from "@/lib/money";
+import {
+  computeSplits,
+  customSplits,
+  splitByPercentages,
+  type ComputedSplit,
+  type SplitMethod,
+} from "@/lib/splits";
+import { fromPaise, toPaise } from "@/lib/money";
+import { payersOf, primaryPayer, validatePayers, type Payer } from "@/lib/payers";
+import { duplicateDateWindow, findDuplicate } from "@/lib/duplicates";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-export type ExpenseActionResult = { error?: string } | void;
+export type ExpenseDuplicate = { id: string; description: string; date: string; amount: number };
+export type ExpenseActionResult = { error?: string; duplicate?: ExpenseDuplicate } | void;
+
+type MemberRow = { user_id: string; ownership_pct: number | string };
+
+type ParsedExpense = {
+  description: string;
+  amount: number;
+  amountPaise: number;
+  date: string;
+  payers: Payer[];
+  splitMethod: SplitMethod;
+  /** Custom shares, when splitMethod is "custom". */
+  customShares: { user_id: string; amountPaise: number }[];
+  tagIds: string[];
+};
+
+function parseJsonList(raw: FormDataEntryValue | null): { userId?: unknown; amount?: unknown }[] | null {
+  if (typeof raw !== "string" || !raw) return null;
+  try {
+    const v = JSON.parse(raw);
+    return Array.isArray(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Read and validate the Add / Edit Expense form. Payers come as JSON
+ * [{ userId, amount }] (one or more); older clients send a single paidBy.
+ * Every member referenced must belong to the group.
+ */
+function parseExpenseForm(formData: FormData, members: readonly MemberRow[]): ParsedExpense | { error: string } {
+  const description = String(formData.get("description") ?? "").trim();
+  const amount = parseFloat(String(formData.get("amount") ?? ""));
+  const date = String(formData.get("date") ?? "");
+  if (!description) return { error: "Description is required" };
+  if (!Number.isFinite(amount) || amount <= 0) return { error: "Amount must be positive" };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Date is required" };
+  const amountPaise = toPaise(amount);
+  const memberIds = new Set(members.map((m) => m.user_id));
+
+  const payerList = parseJsonList(formData.get("payers"));
+  const paidBy = formData.get("paidBy");
+  const payers: Payer[] = payerList
+    ? payerList.map((p) => ({ user_id: String(p.userId ?? ""), paidPaise: toPaise(p.amount as string) }))
+    : typeof paidBy === "string" && paidBy
+      ? [{ user_id: paidBy, paidPaise: amountPaise }]
+      : [];
+  const payerError = validatePayers(payers, amountPaise, memberIds);
+  if (payerError) return { error: payerError };
+
+  const rawMethod = String(formData.get("splitMethod") ?? "ownership");
+  const splitMethod: SplitMethod = rawMethod === "equal" || rawMethod === "custom" ? rawMethod : "ownership";
+  let customShares: { user_id: string; amountPaise: number }[] = [];
+  if (splitMethod === "custom") {
+    const list = parseJsonList(formData.get("customSplits"));
+    if (!list) return { error: "Enter each member's share" };
+    customShares = list.map((c) => ({ user_id: String(c.userId ?? ""), amountPaise: toPaise(c.amount as string) }));
+    if (customShares.some((c) => !memberIds.has(c.user_id))) {
+      return { error: "Every share must belong to a member of this group" };
+    }
+    if (new Set(customShares.map((c) => c.user_id)).size !== customShares.length) {
+      return { error: "A member has more than one share" };
+    }
+  }
+
+  const tagIds = [...new Set(formData.getAll("tagIds").map(String).filter(Boolean))];
+  return { description, amount, amountPaise, date, payers, splitMethod, customShares, tagIds };
+}
+
+/** Splits for the chosen method over the group's current members. */
+function freshSplits(parsed: ParsedExpense, members: readonly MemberRow[]): ComputedSplit[] | { error: string } {
+  if (parsed.splitMethod === "custom") {
+    const r = customSplits(parsed.amountPaise, parsed.customShares);
+    return "error" in r ? r : r.splits;
+  }
+  return computeSplits(parsed.amount, members, parsed.splitMethod);
+}
+
+/** Keep only tag ids that belong to the group's tenant (the service role skips RLS). */
+async function tenantTagIds(
+  client: { from: ReturnType<typeof createAdminClient>["from"] },
+  tenantId: string,
+  tagIds: string[],
+): Promise<string[]> {
+  if (tagIds.length === 0) return [];
+  const { data } = await client.from("tags").select("id").eq("tenant_id", tenantId).in("id", tagIds);
+  const valid = new Set((data ?? []).map((t) => t.id as string));
+  return tagIds.filter((id) => valid.has(id));
+}
+
+function savePayload(parsed: ParsedExpense) {
+  return {
+    p_description: parsed.description,
+    p_amount: parsed.amount,
+    p_date: parsed.date,
+    p_paid_by: primaryPayer(parsed.payers),
+    p_payers: parsed.payers.map((p) => ({ user_id: p.user_id, amount: fromPaise(p.paidPaise) })),
+  };
+}
 
 export async function addExpense(
   _prev: ExpenseActionResult,
@@ -19,92 +127,81 @@ export async function addExpense(
   const user = await getCurrentUser();
   if (!user) return { error: "Not authenticated" };
 
-  const groupId = formData.get("groupId") as string;
-  const description = formData.get("description") as string;
-  const amountStr = formData.get("amount") as string;
-  const date = formData.get("date") as string;
-  const paidBy = formData.get("paidBy") as string;
-  const splitMethod = (formData.get("splitMethod") as string) || "ownership";
-
-  if (!description?.trim()) return { error: "Description is required" };
-  const amount = parseFloat(amountStr);
-  if (!amount || amount <= 0) return { error: "Amount must be positive" };
-  if (!date) return { error: "Date is required" };
-  if (!paidBy) return { error: "Paid by is required" };
+  const groupId = String(formData.get("groupId") ?? "");
+  if (!groupId) return { error: "Missing group" };
 
   const supabase = await createClient();
 
-  // Current ownership — used for the membership checks and the split snapshot.
-  const { data: members } = await supabase
-    .from("group_members")
-    .select("user_id, ownership_pct")
-    .eq("group_id", groupId);
-
-  if (!members || members.length === 0) {
-    return { error: "Group has no members" };
-  }
+  const [{ data: group }, { data: members }] = await Promise.all([
+    supabase.from("groups").select("id, tenant_id").eq("id", groupId).maybeSingle(),
+    supabase.from("group_members").select("user_id, ownership_pct").eq("group_id", groupId),
+  ]);
+  if (!group) return { error: "Group not found" };
+  if (!members || members.length === 0) return { error: "Group has no members" };
   if (!members.some((m) => m.user_id === user.id)) {
     return { error: "You are not a member of this group" };
   }
-  if (!members.some((m) => m.user_id === paidBy)) {
-    return { error: "Payer must be a member of this group" };
+
+  const parsed = parseExpenseForm(formData, members);
+  if ("error" in parsed) return parsed;
+  const splits = freshSplits(parsed, members);
+  if ("error" in splits) return splits;
+
+  // Narrow, non-blocking duplicate check (lib/duplicates). The form offers
+  // "Save anyway", which resubmits with confirmDuplicate=1.
+  if (formData.get("confirmDuplicate") !== "1") {
+    const window = duplicateDateWindow(parsed.date);
+    const { data: nearby } = await supabase
+      .from("expenses")
+      .select("id, description, date, amount, paid_by, is_settlement, expense_payers(user_id, amount)")
+      .eq("group_id", groupId)
+      .eq("amount", parsed.amount)
+      .gte("date", window.start)
+      .lte("date", window.end);
+    type Nearby = {
+      id: string;
+      description: string;
+      date: string;
+      amount: number;
+      paid_by: string;
+      is_settlement: boolean | null;
+      expense_payers: { user_id: string; amount: number }[] | null;
+    };
+    const candidates = ((nearby ?? []) as unknown as Nearby[])
+      .filter((e) => !e.is_settlement)
+      .map((e) => ({ ...e, amountPaise: toPaise(e.amount), payers: payersOf(e) }));
+    const dup = findDuplicate(parsed, candidates);
+    if (dup) {
+      return {
+        duplicate: { id: dup.id, description: dup.description, date: dup.date, amount: Number(dup.amount) },
+      };
+    }
   }
 
-  // Create the expense
-  const { data: expense, error: expenseError } = await supabase
-    .from("expenses")
-    .insert({
-      group_id: groupId,
-      description: description.trim(),
-      amount,
-      date,
-      paid_by: paidBy,
-      created_by: user.id,
-    })
-    .select()
-    .single();
+  const tagIds = await tenantTagIds(supabase, group.tenant_id, parsed.tagIds);
 
-  if (expenseError) return { error: expenseError.message };
+  // Expense, splits, payers and tags in one transaction (migration 013).
+  const { data: expenseId, error } = await supabase.rpc("save_expense", {
+    p_expense_id: null,
+    p_group_id: groupId,
+    ...savePayload(parsed),
+    p_splits: splits,
+    p_tag_ids: tagIds,
+  });
+  if (error || !expenseId) return { error: error?.message ?? "Could not save the expense" };
 
-  // Snapshot current ownership percentages into splits
-  // Exact paise: shares always sum to the amount (lib/splits).
-  const splits = computeSplits(amount, members, splitMethod === "equal" ? "equal" : "ownership").map((sp) => ({
-    expense_id: expense.id,
-    ...sp,
-  }));
-
-  const { error: splitsError } = await supabase
-    .from("expense_splits")
-    .insert(splits);
-
-  if (splitsError) {
-    // An expense with no splits silently drops out of balances — remove it.
-    await supabase.from("expenses").delete().eq("id", expense.id);
-    return { error: splitsError.message };
-  }
-
-  // Attach tags if provided.
-  const tagIds = formData.getAll("tagIds").map(String).filter(Boolean);
-  if (tagIds.length > 0) {
-    const { error: tagsError } = await supabase
-      .from("expense_tags")
-      .insert(tagIds.map((tid) => ({ expense_id: expense.id, tag_id: tid })));
-    if (tagsError) return { error: tagsError.message };
-  }
-
-  // Tenant id is reachable via the group — keep the read cheap since we just
-  // wrote to it.
-  const { data: groupRow } = await supabase
-    .from("groups")
-    .select("tenant_id")
-    .eq("id", groupId)
-    .single();
   await logAction({
-    tenantId: groupRow?.tenant_id ?? null,
+    tenantId: group.tenant_id,
     action: "expense.created",
     resourceType: "expense",
-    resourceId: expense.id,
-    metadata: { group_id: groupId, amount, split_method: splitMethod },
+    resourceId: String(expenseId),
+    metadata: {
+      group_id: groupId,
+      amount: parsed.amount,
+      split_method: parsed.splitMethod,
+      payer_count: parsed.payers.length,
+      confirmed_duplicate: formData.get("confirmDuplicate") === "1",
+    },
   });
 
   revalidatePath(`/groups/${groupId}`);
@@ -118,34 +215,19 @@ export async function editExpense(
   const user = await getCurrentUser();
   if (!user) return { error: "Not authenticated" };
 
-  const expenseId = formData.get("expenseId") as string;
-  const description = formData.get("description") as string;
-  const amountStr = formData.get("amount") as string;
-  const date = formData.get("date") as string;
-  const paidBy = formData.get("paidBy") as string;
-
-  if (!description?.trim()) return { error: "Description is required" };
-  const amount = parseFloat(amountStr);
-  if (!amount || amount <= 0) return { error: "Amount must be positive" };
-  if (!date) return { error: "Date is required" };
-  if (!paidBy) return { error: "Paid by is required" };
+  const expenseId = String(formData.get("expenseId") ?? "");
+  const groupId = String(formData.get("groupId") ?? "");
 
   const supabase = await createClient();
 
   const { data: existing } = await supabase
     .from("expenses")
-    .select("*, groups(tenant_id)")
+    .select("id, group_id, amount, created_by, groups(tenant_id)")
     .eq("id", expenseId)
     .single();
   if (!existing) return { error: "Expense not found" };
-
-  const { data: payer } = await supabase
-    .from("group_members")
-    .select("user_id")
-    .eq("group_id", existing.group_id)
-    .eq("user_id", paidBy)
-    .maybeSingle();
-  if (!payer) return { error: "Payer must be a member of this group" };
+  // The form's group must be the expense's group (don't trust the client).
+  if (groupId && groupId !== existing.group_id) return { error: "Expense not found in this group" };
 
   const tenantId = (existing.groups as unknown as { tenant_id: string })?.tenant_id;
 
@@ -158,63 +240,54 @@ export async function editExpense(
   // on the old is_tenant_owner RLS branch; creators use their own session.
   const writer = isElevated ? createAdminClient() : supabase;
 
-  const { error: updateError } = await writer
-    .from("expenses")
-    .update({
-      description: description.trim(),
-      amount,
-      date,
-      paid_by: paidBy,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", expenseId);
-  if (updateError) return { error: updateError.message };
+  const { data: members } = await writer
+    .from("group_members")
+    .select("user_id, ownership_pct")
+    .eq("group_id", existing.group_id);
+  if (!members || members.length === 0) return { error: "Group has no members" };
 
-  if (toPaise(amount) !== toPaise(existing.amount)) {
-    const { data: splits } = await writer
+  const parsed = parseExpenseForm(formData, members);
+  if ("error" in parsed) return parsed;
+
+  // Splits: if the user didn't touch the split, keep the stored snapshot
+  // (re-split by its percentages when the amount changed, per the snapshot
+  // rule). Otherwise compute from the chosen method and current members.
+  let splits: ComputedSplit[] | null = null;
+  if (formData.get("splitChanged") === "1") {
+    const fresh = freshSplits(parsed, members);
+    if ("error" in fresh) return fresh;
+    splits = fresh;
+  } else if (parsed.amountPaise !== toPaise(existing.amount)) {
+    const { data: stored } = await writer
       .from("expense_splits")
-      .select("id, user_id, share_pct")
+      .select("user_id, share_pct")
       .eq("expense_id", expenseId)
       .order("id");
-
-    if (splits) {
-      // Re-split by the stored percentages, in exact paise (lib/splits).
-      const resplit = splitByPercentages(toPaise(amount), splits);
-      for (let i = 0; i < splits.length; i++) {
-        await writer
-          .from("expense_splits")
-          .update({ share_amount: resplit[i].share_amount })
-          .eq("id", splits[i].id);
-      }
-    }
+    splits = splitByPercentages(parsed.amountPaise, stored ?? []);
   }
 
-  // Replace tags: delete all existing, re-insert submitted set. The service
-  // role skips the expense_tags RLS tenant check, so filter to this tenant.
-  const submittedTagIds = formData.getAll("tagIds").map(String).filter(Boolean);
-  let tagIds = submittedTagIds;
-  if (submittedTagIds.length > 0) {
-    const { data: validTags } = await writer
-      .from("tags")
-      .select("id")
-      .eq("tenant_id", tenantId)
-      .in("id", submittedTagIds);
-    const validIds = new Set((validTags ?? []).map((t) => t.id as string));
-    tagIds = submittedTagIds.filter((id) => validIds.has(id));
-  }
-  await writer.from("expense_tags").delete().eq("expense_id", expenseId);
-  if (tagIds.length > 0) {
-    await writer
-      .from("expense_tags")
-      .insert(tagIds.map((tid) => ({ expense_id: expenseId, tag_id: tid })));
-  }
+  const tagIds = await tenantTagIds(writer, tenantId, parsed.tagIds);
+
+  const { error } = await writer.rpc("save_expense", {
+    p_expense_id: expenseId,
+    p_group_id: existing.group_id,
+    ...savePayload(parsed),
+    p_splits: splits,
+    p_tag_ids: tagIds,
+  });
+  if (error) return { error: error.message };
 
   await logAction({
     tenantId: tenantId ?? null,
     action: "expense.updated",
     resourceType: "expense",
     resourceId: expenseId,
-    metadata: { amount, previous_amount: existing.amount },
+    metadata: {
+      amount: parsed.amount,
+      previous_amount: existing.amount,
+      payer_count: parsed.payers.length,
+      split_changed: splits !== null,
+    },
   });
 
   revalidatePath(`/groups/${existing.group_id}`);

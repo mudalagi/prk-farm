@@ -5,6 +5,7 @@ import { ViewTransition } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { formatCalendarDate, formatInr } from "@/lib/format";
 import { isSpend, totalSpent } from "@/lib/spend";
+import { payerLabel } from "@/lib/payers";
 import { displayDescription, settlementNames } from "@/lib/settlement-label";
 import { fromPaise, toPaise } from "@/lib/money";
 
@@ -17,6 +18,7 @@ type ExpenseRow = {
   paid_by: string;
   is_settlement: boolean | null;
   profiles: { display_name: string } | null;
+  expense_payers: { user_id: string }[] | null;
   groups: { name: string } | null;
 };
 
@@ -35,7 +37,7 @@ export default async function TimelinePage() {
     ? await supabase
         .from("expenses")
         .select(
-          "id, group_id, description, amount, date, paid_by, is_settlement, profiles!expenses_paid_by_fkey(display_name), groups!inner(name)",
+          "id, group_id, description, amount, date, paid_by, is_settlement, profiles!expenses_paid_by_fkey(display_name), expense_payers(user_id), groups!inner(name)",
         )
         .in("group_id", groupIds)
         .order("date", { ascending: false })
@@ -159,6 +161,7 @@ export default async function TimelinePage() {
                     <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
                       {items.map((e, i) => {
                         const payerName = e.profiles?.display_name ?? "Unknown";
+                        const payerCount = e.expense_payers?.length ?? 0;
                         const groupName = e.groups?.name ?? "";
                         return (
                           <Link
@@ -194,7 +197,7 @@ export default async function TimelinePage() {
                                 {displayDescription(e, (id) => names.get(id))}
                               </div>
                               <div style={{ fontSize: 11, color: "var(--ink-3)", marginTop: 2 }}>
-                                {payerName.split(" ")[0]} · {groupName}
+                                {payerLabel(payerName.split(" ")[0], payerCount)} · {groupName}
                               </div>
                             </div>
                             <div style={{ textAlign: "right" }}>

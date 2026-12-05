@@ -10,6 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isSpend, spendByGroup, spendRows, totalSpent as sumSpent } from "@/lib/spend";
 import { fromPaise, toPaise } from "@/lib/money";
 import { simplifyNetPaise } from "@/lib/simplify-transfers";
+import { payersOf } from "@/lib/payers";
 import { DEFAULT_TIME_ZONE, ymdInTimeZone } from "@/lib/timezone";
 
 export type ReportRange = {
@@ -146,6 +147,7 @@ export async function fetchReportData(
           "profiles!expenses_paid_by_fkey(display_name), " +
           "groups!inner(id, name, tenant_id), " +
           "expense_splits(user_id, share_amount), " +
+          "expense_payers(user_id, amount), " +
           "expense_tags(tag_id, tags(id, name, color))",
       )
       .eq("groups.tenant_id", tenantId)
@@ -168,6 +170,7 @@ export async function fetchReportData(
     profiles: { display_name: string } | null;
     groups: { id: string; name: string; tenant_id: string } | null;
     expense_splits: { user_id: string; share_amount: number }[] | null;
+    expense_payers: { user_id: string; amount: number }[] | null;
     expense_tags: { tag_id: string; tags: { id: string; name: string; color: string } | null }[] | null;
   };
 
@@ -192,10 +195,12 @@ export async function fetchReportData(
   const netBy = new Map<string, number>();
   const add = (m: Map<string, number>, id: string, paise: number) => m.set(id, (m.get(id) ?? 0) + paise);
   for (const e of expenseRows) {
-    const amt = toPaise(e.amount);
     const spend = isSpend(e);
-    if (spend) add(paidBy, e.paid_by, amt);
-    add(netBy, e.paid_by, amt);
+    // Each payer is credited with their own amount (multi-payer, 013).
+    for (const p of payersOf(e)) {
+      if (spend) add(paidBy, p.user_id, p.paidPaise);
+      add(netBy, p.user_id, p.paidPaise);
+    }
     for (const s of e.expense_splits ?? []) {
       const share = toPaise(s.share_amount);
       if (spend) add(owesBy, s.user_id, share);

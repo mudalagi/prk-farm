@@ -12,6 +12,7 @@ import { I } from "@/components/ui/icons";
 import { firstName } from "@/lib/format";
 import { spendByGroup, spendRows } from "@/lib/spend";
 import { displayRupees } from "@/lib/money";
+import { payerLabel } from "@/lib/payers";
 import { getMyBalanceSummary } from "@/lib/balance-summary-server";
 import { BASIS_LABEL } from "@/lib/balance-summary";
 import { byLatestActivity, latestActivityByGroup } from "@/lib/group-activity";
@@ -102,7 +103,7 @@ export default async function DashboardPage() {
     ? await Promise.all([
         supabase
           .from("expenses")
-          .select("id, group_id, description, amount, date, paid_by, is_settlement, profiles!expenses_paid_by_fkey(display_name), groups!inner(name)")
+          .select("id, group_id, description, amount, date, paid_by, is_settlement, profiles!expenses_paid_by_fkey(display_name), expense_payers(user_id), groups!inner(name)")
           .in("group_id", groupIds)
           .gte("date", last7.start)
           .lte("date", last7.end)
@@ -136,6 +137,7 @@ export default async function DashboardPage() {
     paid_by: string;
     is_settlement: boolean | null;
     profiles: { display_name: string } | null;
+    expense_payers: { user_id: string }[] | null;
     groups: { name: string } | null;
   };
   const recentExpenses = (expensesRes.data ?? []) as ExpenseRowRaw[];
@@ -496,7 +498,7 @@ export default async function DashboardPage() {
                   amount={Number(e.amount)}
                   date={e.date}
                   paidById={e.paid_by}
-                  paidByName={e.profiles?.display_name ?? "Unknown"}
+                  paidByName={payerLabel(e.profiles?.display_name ?? "Unknown", e.expense_payers?.length ?? 0)}
                   groupName={e.groups?.name}
                   isLast={i === recentExpenses.length - 1}
                 />
