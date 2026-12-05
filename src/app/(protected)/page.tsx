@@ -11,6 +11,7 @@ import { ReportsCtaCard } from "@/components/ui/reports-cta-card";
 import { I } from "@/components/ui/icons";
 import { firstName } from "@/lib/format";
 import { spendByGroup, spendRows } from "@/lib/spend";
+import { byLatestActivity, latestActivityByGroup } from "@/lib/group-activity";
 import { displayDescription, settlementNames } from "@/lib/settlement-label";
 
 function weekBuckets(rows: { date: string; amount: number }[]): { total: number; spark: number[] } {
@@ -97,12 +98,21 @@ export default async function DashboardPage() {
           .order("created_at", { ascending: false })
           .limit(6),
         supabase.from("group_balances").select("*").in("group_id", groupIds),
-        supabase.from("expenses").select("group_id, amount, date, is_settlement").in("group_id", groupIds),
+        supabase.from("expenses").select("group_id, amount, date, is_settlement, created_at, updated_at").in("group_id", groupIds),
       ])
     : [
         { data: [] as unknown[] },
         { data: [] as BalanceRow[] },
-        { data: [] as { group_id: string; amount: number; date: string; is_settlement: boolean | null }[] },
+        {
+          data: [] as {
+            group_id: string;
+            amount: number;
+            date: string;
+            is_settlement: boolean | null;
+            created_at: string;
+            updated_at: string;
+          }[],
+        },
       ];
 
   type ExpenseRowRaw = {
@@ -123,10 +133,15 @@ export default async function DashboardPage() {
     amount: number;
     date: string;
     is_settlement: boolean | null;
+    created_at: string;
+    updated_at: string;
   }[];
   // Settlements are transfers, not spend (see lib/spend.ts).
   const week = weekBuckets(spendRows(groupExpenseTotals));
   const totalsByGroup = spendByGroup(groupExpenseTotals);
+  // "Updated" = latest expense / settlement / edit, not just the group row.
+  const activityByGroup = latestActivityByGroup(groups, groupExpenseTotals);
+  const groupsByActivity = byLatestActivity(groups, activityByGroup);
 
   // Settlement rows store member ids; show names instead (lib/settlement-label).
   const knownNames = new Map<string, string>();
@@ -401,7 +416,7 @@ export default async function DashboardPage() {
                 gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 320px), 1fr))",
               }}
             >
-              {groups.slice(0, 6).map((g, i) => {
+              {groupsByActivity.slice(0, 6).map((g, i) => {
                 const members: GroupCardMember[] = (g.group_members ?? [])
                   .map((gm) =>
                     gm.profiles ? { id: gm.profiles.id, name: gm.profiles.display_name } : null
@@ -409,7 +424,7 @@ export default async function DashboardPage() {
                   .filter((m): m is GroupCardMember => m !== null);
                 const totals = totalsByGroup.get(g.id) ?? { total: 0, count: 0 };
                 const myBal = myBalanceByGroup.get(g.id);
-                const updated = new Date(g.updated_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+                const updated = new Date(activityByGroup.get(g.id) ?? g.updated_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
                 return (
                   <GroupCard
                     key={g.id}

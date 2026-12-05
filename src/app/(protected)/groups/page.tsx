@@ -6,6 +6,7 @@ import { GroupCard, type GroupCardMember } from "@/components/ui/group-card";
 import { I } from "@/components/ui/icons";
 import { formatUpdatedAt } from "@/lib/format";
 import { spendByGroup } from "@/lib/spend";
+import { byLatestActivity, latestActivityByGroup } from "@/lib/group-activity";
 
 type BalanceRow = { group_id: string; creditor_id: string; debtor_id: string; net_amount: number };
 
@@ -35,18 +36,35 @@ export default async function GroupsPage() {
   const [balancesRes, totalsRes] = groupIds.length
     ? await Promise.all([
         supabase.from("group_balances").select("*").in("group_id", groupIds),
-        supabase.from("expenses").select("group_id, amount, is_settlement").in("group_id", groupIds),
+        supabase.from("expenses").select("group_id, amount, is_settlement, created_at, updated_at").in("group_id", groupIds),
       ])
     : [
         { data: [] as BalanceRow[] },
-        { data: [] as { group_id: string; amount: number; is_settlement: boolean | null }[] },
+        {
+          data: [] as {
+            group_id: string;
+            amount: number;
+            is_settlement: boolean | null;
+            created_at: string;
+            updated_at: string;
+          }[],
+        },
       ];
 
   const balances = (balancesRes.data ?? []) as BalanceRow[];
-  const totals = (totalsRes.data ?? []) as { group_id: string; amount: number; is_settlement: boolean | null }[];
+  const totals = (totalsRes.data ?? []) as {
+    group_id: string;
+    amount: number;
+    is_settlement: boolean | null;
+    created_at: string;
+    updated_at: string;
+  }[];
 
   // Settlements are transfers, not spend (see lib/spend.ts).
   const totalsByGroup = spendByGroup(totals);
+  // "Updated" = latest expense / settlement / edit, not just the group row.
+  const activityByGroup = latestActivityByGroup(groups, totals);
+  const groupsByActivity = byLatestActivity(groups, activityByGroup);
 
   const myBalanceByGroup = new Map<string, number>();
   for (const b of balances) {
@@ -147,7 +165,7 @@ export default async function GroupsPage() {
                 gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 320px), 1fr))",
               }}
             >
-              {groups.map((g, i) => {
+              {groupsByActivity.map((g, i) => {
                 const members: GroupCardMember[] = (g.group_members ?? [])
                   .map((gm) =>
                     gm.profiles ? { id: gm.profiles.id, name: gm.profiles.display_name } : null,
@@ -164,7 +182,7 @@ export default async function GroupsPage() {
                     expenseCount={summary.count}
                     totalInr={summary.total}
                     myBalance={myBal ?? null}
-                    updatedLabel={formatUpdatedAt(g.updated_at)}
+                    updatedLabel={formatUpdatedAt(activityByGroup.get(g.id) ?? g.updated_at)}
                     idx={i}
                   />
                 );

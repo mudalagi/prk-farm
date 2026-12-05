@@ -11,6 +11,7 @@ import { formatInr, formatInrSigned, formatUpdatedAt } from "@/lib/format";
 import { ImportExportButtons } from "@/components/import-export-buttons";
 import { simplifyTransfers } from "@/lib/simplify-transfers";
 import { totalSpent } from "@/lib/spend";
+import { latestActivity } from "@/lib/group-activity";
 import { displayDescription, settlementNames } from "@/lib/settlement-label";
 
 type BalanceRow = { group_id: string; creditor_id: string; debtor_id: string; net_amount: number };
@@ -30,7 +31,7 @@ export default async function GroupDetailPage({ params }: { params: Promise<{ gr
       .eq("group_id", groupId),
     supabase
       .from("expenses")
-      .select("id, description, date, amount, paid_by, created_by, is_settlement, profiles!expenses_paid_by_fkey(display_name), expense_tags(tag_id, tags(id, name, color))")
+      .select("id, description, date, amount, paid_by, created_by, created_at, updated_at, is_settlement, profiles!expenses_paid_by_fkey(display_name), expense_tags(tag_id, tags(id, name, color))")
       .eq("group_id", groupId)
       .order("date", { ascending: false })
       .order("created_at", { ascending: false })
@@ -42,7 +43,7 @@ export default async function GroupDetailPage({ params }: { params: Promise<{ gr
         if (/is_settlement/.test(msg)) {
           const r2 = await supabase
             .from("expenses")
-            .select("id, description, date, amount, paid_by, created_by, profiles!expenses_paid_by_fkey(display_name), expense_tags(tag_id, tags(id, name, color))")
+            .select("id, description, date, amount, paid_by, created_by, created_at, updated_at, profiles!expenses_paid_by_fkey(display_name), expense_tags(tag_id, tags(id, name, color))")
             .eq("group_id", groupId)
             .order("date", { ascending: false })
             .order("created_at", { ascending: false });
@@ -53,7 +54,7 @@ export default async function GroupDetailPage({ params }: { params: Promise<{ gr
         if (/expense_tags|relationship/.test(msg)) {
           return supabase
             .from("expenses")
-            .select("id, description, date, amount, paid_by, created_by, profiles!expenses_paid_by_fkey(display_name)")
+            .select("id, description, date, amount, paid_by, created_by, created_at, updated_at, profiles!expenses_paid_by_fkey(display_name)")
             .eq("group_id", groupId)
             .order("date", { ascending: false })
             .order("created_at", { ascending: false });
@@ -82,6 +83,8 @@ export default async function GroupDetailPage({ params }: { params: Promise<{ gr
     amount: number;
     paid_by: string;
     created_by: string;
+    created_at: string;
+    updated_at: string;
     is_settlement: boolean;
     profiles: { display_name: string } | null;
     expense_tags: { tag_id: string; tags: { id: string; name: string; color: string } | null }[];
@@ -137,7 +140,8 @@ export default async function GroupDetailPage({ params }: { params: Promise<{ gr
   // Settlements are transfers, not spend (see lib/spend.ts).
   const total = totalSpent(expenses);
   const myBal = netById.get(user.id) ?? 0;
-  const updatedLabel = formatUpdatedAt(group.updated_at);
+  // "Updated" = latest expense / settlement / edit, not just the group row.
+  const updatedLabel = formatUpdatedAt(latestActivity(group.updated_at, rawExpenses));
 
   return (
     <ViewTransition

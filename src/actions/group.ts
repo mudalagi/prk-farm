@@ -240,6 +240,8 @@ export async function setOwnership(
     p_allocations: allocations,
   });
   if (rpcError) return { error: rpcError.message };
+  // Ownership is group-level activity: reflect it in the "Updated" date.
+  await admin.from("groups").update({ updated_at: new Date().toISOString() }).eq("id", groupId);
 
   await logAction({
     tenantId,
