@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, useRef, useEffect } from "react";
+import { useState, useTransition, useRef, useEffect, useId } from "react";
 import { createTagAction, updateTagAction } from "@/actions/tags";
 import type { Tag } from "@/lib/types";
 import { findTagByName, normalizeTagName, suggestTags } from "@/lib/tag-match";
@@ -25,6 +25,7 @@ type Props = {
 };
 
 export function TagPicker({ tenantId, availableTags, selectedTagIds = [], groupTagIds = [] }: Props) {
+  const labelId = useId();
   const [available, setAvailable] = useState<Tag[]>(availableTags);
   const [selected, setSelected] = useState<Tag[]>(
     availableTags.filter((t) => selectedTagIds.includes(t.id))
@@ -141,10 +142,14 @@ export function TagPicker({ tenantId, availableTags, selectedTagIds = [], groupT
         <input key={t.id} type="hidden" name="tagIds" value={t.id} />
       ))}
 
-      <label className="section-label mb-2 block">Tags</label>
+      <div id={labelId} className="section-label mb-2 block">
+        Tags
+      </div>
 
-      {/* Selected chips */}
+      {/* Selected chips (a labelled group; the "Add tags" button opens the picker) */}
       <div
+        role="group"
+        aria-labelledby={labelId}
         style={{
           display: "flex",
           flexWrap: "wrap",
@@ -197,9 +202,23 @@ export function TagPicker({ tenantId, availableTags, selectedTagIds = [], groupT
             </button>
           </span>
         ))}
-        <span style={{ fontSize: 13, color: "var(--ink-3, #555)", paddingLeft: selected.length ? 2 : 4 }}>
+        <button
+          type="button"
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          aria-label={selected.length === 0 ? "Add tags" : "Add another tag"}
+          onClick={(e) => { e.stopPropagation(); setOpen(true); setEditingTagId(null); }}
+          style={{
+            fontSize: 13,
+            color: "var(--ink-3)",
+            paddingLeft: selected.length ? 2 : 4,
+            background: "none",
+            border: "none",
+            cursor: "pointer",
+          }}
+        >
           {selected.length === 0 ? "Add tags…" : "+"}
-        </span>
+        </button>
       </div>
 
       {/* Dropdown */}
@@ -307,6 +326,7 @@ export function TagPicker({ tenantId, availableTags, selectedTagIds = [], groupT
                   value={query}
                   onChange={(e) => { setQuery(e.target.value); setShowCreate(false); setCreateError(null); }}
                   placeholder="Search or type new tag…"
+                  aria-label="Search or create a tag"
                   style={{
                     width: "100%",
                     background: "var(--surface-2)",

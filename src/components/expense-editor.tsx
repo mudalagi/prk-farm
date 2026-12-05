@@ -303,12 +303,27 @@ export function ExpenseEditor({
             Split method
           </div>
           <div role="radiogroup" aria-labelledby={splitGroupLabel} className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            {SPLIT_METHODS.map((m) => (
+            {SPLIT_METHODS.map((m, idx) => (
               <button
                 key={m.id}
                 type="button"
                 role="radio"
                 aria-checked={splitMethod === m.id}
+                // Radio-group keyboard pattern: one Tab stop (the checked
+                // option); arrow keys move and select.
+                tabIndex={splitMethod === m.id ? 0 : -1}
+                onKeyDown={(e) => {
+                  const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+                  if (!step) return;
+                  e.preventDefault();
+                  const next = SPLIT_METHODS[(idx + step + SPLIT_METHODS.length) % SPLIT_METHODS.length];
+                  chooseSplit(next.id);
+                  const group = e.currentTarget.parentElement;
+                  requestAnimationFrame(() =>
+                    group?.querySelector<HTMLButtonElement>(`[data-split="${next.id}"]`)?.focus(),
+                  );
+                }}
+                data-split={m.id}
                 onClick={() => chooseSplit(m.id)}
                 className={`rounded-xl px-4 py-3 text-[13px] font-medium text-center transition-all border ${
                   splitMethod === m.id
