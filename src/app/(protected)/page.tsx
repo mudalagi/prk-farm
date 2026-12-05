@@ -8,6 +8,7 @@ import { SectionHeader } from "@/components/ui/section-header";
 import { GroupCard, type GroupCardMember } from "@/components/ui/group-card";
 import { ExpenseRow } from "@/components/ui/expense-row";
 import { ReportsCtaCard } from "@/components/ui/reports-cta-card";
+import { NotificationsButton } from "@/components/notifications-button";
 import { I } from "@/components/ui/icons";
 import { firstName } from "@/lib/format";
 import { spendByGroup, spendRows } from "@/lib/spend";
@@ -319,14 +320,14 @@ export default async function DashboardPage() {
               </h1>
             </div>
             <div className="hidden md:flex" style={{ gap: 8 }}>
-              <button
-                type="button"
-                className="btn btn-ghost"
-                style={{ width: 40, padding: 0 }}
-                aria-label="Notifications"
-              >
-                <I.bell size={16} />
-              </button>
+              <NotificationsButton
+                items={pendingInvites.map((i) => ({
+                  id: i.id,
+                  text: `You've been invited to join ${i.tenants?.name ?? "another tenant"}.`,
+                  href: `/auth/accept-invite?token=${encodeURIComponent(i.token)}`,
+                  action: `Accept ${i.tenants?.name ?? "invite"}`,
+                }))}
+              />
               {showDesktopLogExpense && (
                 <Link
                   href={logExpenseTarget}

@@ -8,6 +8,7 @@ import { Sparkline } from "@/components/ui/sparkline";
 import { I } from "@/components/ui/icons";
 import { firstName } from "@/lib/format";
 import { GROUPS, EXPENSES, SUMMARY, TENANT, CURRENT_USER_ID, memberById } from "../seed";
+import { NotificationsButton } from "@/components/notifications-button";
 
 function greet() {
   const h = new Date().getHours();
@@ -62,9 +63,7 @@ export default function PreviewDashboardPage() {
             </div>
           </div>
           <div className="hidden md:flex" style={{ gap: 8 }}>
-            <button className="btn btn-ghost" style={{ width: 40, padding: 0 }} aria-label="Notifications">
-              <I.bell size={16} />
-            </button>
+            <NotificationsButton items={[]} />
             <Link href={`/preview/group`} className="btn btn-accent shimmer">
               <I.plus size={14} /> Log expense
             </Link>
