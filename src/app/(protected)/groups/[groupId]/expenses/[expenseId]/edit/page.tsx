@@ -9,6 +9,7 @@ import type { ExpenseEditorInitial } from "@/components/expense-editor";
 import { payersOf } from "@/lib/payers";
 import { fromPaise } from "@/lib/money";
 import { inferSplitMethod } from "@/lib/splits";
+import { displayDescription, settlementNames } from "@/lib/settlement-label";
 
 export default async function EditExpensePage({
   params,
@@ -26,7 +27,7 @@ export default async function EditExpensePage({
   const [expenseRes, membersRes, tagsRes, expenseTagsRes, splitsRes] = await Promise.all([
     supabase
       .from("expenses")
-      .select("id, group_id, description, amount, date, paid_by, expense_payers(user_id, amount)")
+      .select("id, group_id, description, amount, date, paid_by, is_settlement, expense_payers(user_id, amount)")
       .eq("id", expenseId)
       .eq("group_id", groupId)
       .single(),
@@ -54,9 +55,17 @@ export default async function EditExpensePage({
   }));
   const storedSplits = (splitsRes.data ?? []) as { user_id: string; share_pct: number; share_amount: number }[];
   const payers = payersOf(expense as unknown as Parameters<typeof payersOf>[0]);
+  // Settlements store member ids in the description; show names.
+  const names = await settlementNames(
+    supabase,
+    [expense],
+    new Map(memberOptions.map((m) => [m.userId, m.displayName])),
+  );
+  const shownDescription = displayDescription(expense, (id) => names.get(id));
   const initial: ExpenseEditorInitial = {
     expenseId: expense.id,
-    description: expense.description,
+    description: shownDescription,
+    descriptionIsDerived: shownDescription !== expense.description,
     amount: Number(expense.amount),
     date: expense.date,
     payers: payers.map((p) => ({ userId: p.user_id, amount: fromPaise(p.paidPaise) })),

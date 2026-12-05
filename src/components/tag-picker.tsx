@@ -146,8 +146,8 @@ export function TagPicker({ tenantId, availableTags, selectedTagIds = [] }: Prop
           gap: 6,
           padding: "8px 10px",
           borderRadius: 12,
-          border: "1px solid var(--rule-strong, #1c1c22)",
-          background: "var(--surface-warm, #111114)",
+          border: "1px solid var(--rule)",
+          background: "var(--surface-2)",
           cursor: "text",
           minHeight: 42,
           alignItems: "center",
@@ -206,8 +206,8 @@ export function TagPicker({ tenantId, availableTags, selectedTagIds = [] }: Prop
             right: 0,
             zIndex: 50,
             borderRadius: 12,
-            border: "1px solid var(--rule-strong, #1c1c22)",
-            background: "var(--card, #111114)",
+            border: "1px solid var(--rule)",
+            background: "var(--card)",
             boxShadow: "0 8px 32px rgba(0,0,0,0.5)",
             overflow: "hidden",
           }}
@@ -225,8 +225,8 @@ export function TagPicker({ tenantId, availableTags, selectedTagIds = [] }: Prop
                 maxLength={32}
                 style={{
                   width: "100%",
-                  background: "var(--surface-warm, #0c0c0f)",
-                  border: "1px solid var(--rule, #1a1a20)",
+                  background: "var(--surface-2)",
+                  border: "1px solid var(--rule)",
                   borderRadius: 8,
                   padding: "7px 10px",
                   fontSize: 13,
@@ -270,7 +270,7 @@ export function TagPicker({ tenantId, availableTags, selectedTagIds = [] }: Prop
                   disabled={isEditPending || !editName.trim()}
                   style={{
                     flex: 1, padding: "7px 12px", borderRadius: 8, border: "none",
-                    background: "var(--accent, #d4a853)", color: "#000",
+                    background: "var(--accent)", color: "var(--accent-ink)",
                     fontSize: 13, fontWeight: 600,
                     cursor: isEditPending ? "wait" : "pointer",
                     opacity: isEditPending ? 0.7 : 1,
@@ -303,8 +303,8 @@ export function TagPicker({ tenantId, availableTags, selectedTagIds = [] }: Prop
                   placeholder="Search or type new tag…"
                   style={{
                     width: "100%",
-                    background: "var(--surface-warm, #0c0c0f)",
-                    border: "1px solid var(--rule, #1a1a20)",
+                    background: "var(--surface-2)",
+                    border: "1px solid var(--rule)",
                     borderRadius: 8,
                     padding: "7px 10px",
                     fontSize: 13,
@@ -386,7 +386,7 @@ export function TagPicker({ tenantId, availableTags, selectedTagIds = [] }: Prop
                         display: "flex", alignItems: "center", gap: 8,
                         width: "100%", padding: "7px 8px", borderRadius: 8,
                         border: "none", background: "none", cursor: "pointer",
-                        color: "var(--accent, #d4a853)", fontSize: 13, textAlign: "left",
+                        color: "var(--accent)", fontSize: 13, textAlign: "left",
                         fontFamily: "var(--font-mono)", letterSpacing: "0.04em", textTransform: "uppercase",
                       }}
                     >
@@ -425,7 +425,7 @@ export function TagPicker({ tenantId, availableTags, selectedTagIds = [] }: Prop
                           disabled={isPending}
                           style={{
                             flex: 1, padding: "7px 12px", borderRadius: 8, border: "none",
-                            background: "var(--accent, #d4a853)", color: "#000",
+                            background: "var(--accent)", color: "var(--accent-ink)",
                             fontSize: 13, fontWeight: 600,
                             cursor: isPending ? "wait" : "pointer",
                             opacity: isPending ? 0.7 : 1,
@@ -455,7 +455,7 @@ export function TagPicker({ tenantId, availableTags, selectedTagIds = [] }: Prop
       )}
 
       <style>{`
-        .tag-option:hover { background: var(--surface-warm, #0c0c0f) !important; }
+        .tag-option:hover { background: var(--surface-2) !important; }
         .tag-edit-btn { opacity: 0; transition: opacity 0.15s; }
         .tag-row:hover .tag-edit-btn { opacity: 1; }
       `}</style>

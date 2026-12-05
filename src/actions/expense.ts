@@ -222,7 +222,7 @@ export async function editExpense(
 
   const { data: existing } = await supabase
     .from("expenses")
-    .select("id, group_id, amount, created_by, groups(tenant_id)")
+    .select("id, group_id, amount, description, created_by, groups(tenant_id)")
     .eq("id", expenseId)
     .single();
   if (!existing) return { error: "Expense not found" };
@@ -251,6 +251,9 @@ export async function editExpense(
 
   const parsed = parseExpenseForm(formData, members);
   if ("error" in parsed) return parsed;
+  // A settlement's description is shown as "Kiran → Pavan" but stored with
+  // member ids (lib/settlement-label); keep the stored text unless edited.
+  if (formData.get("keepDescription") === "1") parsed.description = existing.description;
 
   // Splits: if the user didn't touch the split, keep the stored snapshot
   // (re-split by its percentages when the amount changed, per the snapshot

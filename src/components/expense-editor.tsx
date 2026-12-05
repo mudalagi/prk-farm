@@ -25,6 +25,8 @@ export type ExpenseEditorInitial = {
   splitMethod: SplitMethod;
   customSplits: { userId: string; amount: number }[];
   tagIds: string[];
+  /** The description shown is derived (a settlement's "Kiran → Pavan"); keep the stored text unless edited. */
+  descriptionIsDerived?: boolean;
 };
 
 type Props = {
@@ -159,6 +161,9 @@ export function ExpenseEditor({
       >
         <input type="hidden" name="groupId" value={groupId} />
         {initial && <input type="hidden" name="expenseId" value={initial.expenseId} />}
+        {initial?.descriptionIsDerived && (
+          <input type="hidden" name="keepDescription" value={description === initial.description ? "1" : "0"} />
+        )}
         <input type="hidden" name="payers" value={payersJson} />
         <input type="hidden" name="splitMethod" value={splitMethod} />
         <input type="hidden" name="customSplits" value={customJson} />
